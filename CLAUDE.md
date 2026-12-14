@@ -19,7 +19,7 @@ python app.py          # http://localhost:8000
 | File | Role |
 |---|---|
 | `app.py` | Stdlib `ThreadingHTTPServer`. Routes: `/health`, `/api/mentor/status` (GET → `{enabled, model}`), `/api/mentor` (POST → calls Gemini `generateContent`, key stays server-side), `/static/*` (traversal-guarded), else `templates/index.html`. A WSGI `application()` mirrors the routes — keep both in sync. |
-| `templates/index.html` | Entire UI markup (Tailwind CDN, `bench-*` palette). Served as raw bytes, loaded **once at startup** — restart after editing. Loads `labs/kit.js`, `labs/analog.js`, `labs/digital.js`, then `app.js`. |
+| `templates/index.html` | Entire UI markup (Tailwind CDN; colours are theme tokens like `bg-card`, `text-ink`, `text-muted`, `bg-primary`, mapped to CSS variables). Served as raw bytes, loaded **once at startup** — restart after editing. Loads `labs/kit.js`, `labs/analog.js`, `labs/digital.js`, then `app.js`. |
 | `static/js/labs/kit.js` | Schematic primitives (`S.res/cap/diode/led/bat/sw/ac/dc/npn/ic/gate/lamp/bit`…), measurement formatting, and the lab builders `analogLab`, `digitalLab`, `gateLab`. Exposes `window.DB.kit` and `window.DB.labs`. |
 | `static/js/labs/analog.js` | 29 analog labs: Ohm's-law divider, Wheatstone bridge, 13 clippers, 6 clampers, doubler/tripler/quadrupler, 7805 regulator, RC LPF/HPF, CE amplifier, BJT switch. |
 | `static/js/labs/digital.js` | 26 digital labs: switch AND/OR, RTL NOT/NOR/NAND, basic gate ICs, NAND/NOR universal (XOR, AND/OR, SOP, POS), half/full adders (+NAND-only, NOR-only), half/full subtractors, parity gen/check (even/odd), 7483 adder, CLA, 7485 comparator, 2×2 multiplier, adder/subtractor, BCD adder. K-maps / Boolean converter / Boolean laws were deliberately left out ("just circuits"). |
@@ -27,7 +27,8 @@ python app.py          # http://localhost:8000
 | `static/img/deadbread-mark.svg`, `deadbread-logo.svg` | Logo mark (toast-slice breadboard, X-eyes, flatlining scope trace; header + favicon) and horizontal lockup for BreadboardBuddy. |
 | `tests/check.html` | **Circuit error checker** (see below). |
 | `tests/gallery.html` | Renders every schematic with probes: `?track=analog&from=0&n=8`. |
-| `tests/scope.html` | Screenshot harness for the oscilloscope: `?track=analog&idx=2&probe=TP2&ref=1` (needs an HTTP server at the project root). |
+| `static/css/style.css` | Theme variables (light in `:root`, dark in `html[data-theme="dark"]`) and component classes (`panel`, `btn-primary`, `btn-success`, `btn-outline`, `field`, `seg-tab`, `tp-btn`, `chip`, `lab-card`, tutor panel). |
+| `tests/scope.html` | UI screenshot harness: `?track=analog&idx=2&probe=TP2&ref=1&tab=scope&view=top&open=tutor\|picker&theme=light\|dark&w=390` (needs an HTTP server at the project root). |
 | `tests/smoke.html` | End-to-end UI test in an iframe (clicks every lab/probe/switch, submits the right answer, runs 40 drills). Needs an HTTP server at the project root. |
 
 ## How labs work
@@ -53,4 +54,6 @@ The JSON report flags: healthy circuit ≠ textbook (all truth-table rows / anal
 - Scoring: correct diagnosis = `max(40, 100 − 15 × hintsRevealed)`; wrong answer resets streak.
 - The mentor sends the hidden fault to Gemini with instructions not to reveal it unless the student explicitly asks; replies support only `**bold**` and `` `code` `` formatting.
 - Oscilloscope (`drawOscilloscope` in app.js) is trigger-locked and redraws only when lab/probe/inputs/toggles/size change. It shows the probed node plus Vi (the lab's first test point, `lab.inputProbeId`) at `lab.signalFreq`; Auto time/div = 2 periods across 10 divisions.
+- UI layout (beginner-first): slim header (lab picker popup, score, Random fault, How it works, theme toggle) → problem card → ① Probe the circuit → ② Compare (Multimeter/Oscilloscope tabs, reading vs healthy + ✓/✗ verdict) → ③ Diagnose (sticky right column). The AI Lab Tutor is a floating bottom-right button + chat panel. "How it works" opens on first visit (`localStorage deadbread.seenIntro`).
+- Theme: light is the default; dark sets `html[data-theme="dark"]`. The choice is saved in `localStorage deadbread.theme`, and the first visit follows `prefers-color-scheme` (inline script in `<head>`). kit.js always draws schematics in the dark palette; `themeSvg()` in app.js swaps those hex colours for light mode (wires become `#334155`). DMM/scope screens stay `#05080D` with `#FACC15` readings in both themes. Only one filled primary button (Random fault) plus the green Check my answer; everything else is outlined. Monospace only for values, readings and test point names.
 - UI copy uses real units/symbols (Ω, µF, ±, ′, ⊕); keep files UTF-8.

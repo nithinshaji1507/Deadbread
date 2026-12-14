@@ -3,10 +3,16 @@
      Serve the project root over HTTP and screenshot with headless Edge. -->
 <html><head><meta charset="utf-8"><style>body{margin:0;background:#020617}</style></head>
 <body>
+  <script>
+    const qs = new URLSearchParams(location.search);
+    if (qs.get('theme')) localStorage.setItem('deadbread.theme', qs.get('theme'));
+    localStorage.setItem('deadbread.seenIntro', '1');
+  </script>
   <iframe id="app" src="/templates/index.html" style="width:100vw;height:100vh;border:0"></iframe>
   <script>
     const q = new URLSearchParams(location.search);
     const frame = document.getElementById('app');
+    if (q.get('w')) frame.style.width = `${q.get('w')}px`;
     frame.addEventListener('load', () => setTimeout(() => {
       const d = frame.contentDocument;
       d.querySelector(`#track-selector button[data-track="${q.get('track') || 'analog'}"]`).click();

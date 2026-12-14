@@ -211,7 +211,7 @@
               const isSolved = state.solvedIds.has(lab.id);
               return `<button type="button" data-idx="${idx}" class="lab-card${isCurrent ? ' is-current' : ''}${isSolved ? ' is-solved' : ''}">
                 <span class="lab-num">${isSolved ? '✓' : idx + 1}</span>
-                <span class="min-w-0 truncate">${escapeHtml(lab.title)}</span>
+                <span class="min-w-0 leading-snug">${escapeHtml(lab.title)}</span>
               </button>`;
             }).join('')}
           </div>
