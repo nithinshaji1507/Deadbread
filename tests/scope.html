@@ -1,11 +1,13 @@
 <!DOCTYPE html>
-<!-- Oscilloscope screenshot harness: /tests/scope.html?track=analog&idx=2&probe=TP3&ref=1
+<!-- Oscilloscope screenshot harness: /tests/scope.html?track=analog&idx=2&probe=TP3&ref=1&theme=ultra&bg=print&open=settings|menu|tutor|picker
      Serve the project root over HTTP and screenshot with headless Edge. -->
 <html><head><meta charset="utf-8"><style>body{margin:0;background:#020617}</style></head>
 <body>
   <script>
     const qs = new URLSearchParams(location.search);
-    if (qs.get('theme')) localStorage.setItem('deadbread.theme', qs.get('theme'));
+    if (qs.get('theme')) localStorage.setItem('cc_theme', qs.get('theme'));   // light | dark | ultra
+    if (qs.get('bg')) localStorage.setItem('cc_bg', qs.get('bg'));            // dots | print
+    if (qs.has('accent')) { if (qs.get('accent')) localStorage.setItem('cc_accent', qs.get('accent')); else localStorage.removeItem('cc_accent'); }
     localStorage.setItem('deadbread.seenIntro', '1');
   </script>
   <iframe id="app" src="/templates/index.html" style="width:100vw;height:100vh;border:0"></iframe>
@@ -23,6 +25,8 @@
       if (q.get('tab')) d.querySelector(`[data-meter-tab="${q.get('tab')}"]`)?.click();
       if (q.get('open') === 'tutor') d.getElementById('tutor-fab').click();
       if (q.get('open') === 'picker') d.getElementById('open-lab-picker').click();
+      if (q.get('open') === 'settings') d.getElementById('settings-btn').click();
+      if (q.get('open') === 'menu') d.getElementById('nav-toggle').click();
       if (q.get('view') !== 'top') {
         d.getElementById('scope-canvas').closest('section').scrollIntoView();
         frame.contentWindow.scrollBy(0, -80);

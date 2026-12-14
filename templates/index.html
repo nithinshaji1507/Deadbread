@@ -1,31 +1,24 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" type="image/svg+xml" href="/static/img/deadbread-mark.svg" />
   <title>DeadBread — Analog &amp; Digital Circuit Troubleshooting Simulator (Find the Fault)</title>
-  <script>
-    // Theme before first paint: saved choice, else the OS preference.
-    (function () {
-      var t = null;
-      try { t = localStorage.getItem('deadbread.theme'); } catch (_) {}
-      if (t !== 'light' && t !== 'dark') t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-      if (t === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
-    })();
-  </script>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet" />
   <script>
     tailwind.config = {
       theme: {
         extend: {
           fontFamily: {
-            sans: ['Inter', 'sans-serif'],
-            mono: ['JetBrains Mono', 'monospace'],
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+            head: ['Space Grotesk', 'Inter', 'sans-serif'],
           },
+          borderRadius: { lg: '6px', xl: '8px', '2xl': '10px' },
           colors: {
             page: 'var(--page)', card: 'var(--card)', raised: 'var(--raised)', line: 'var(--border)',
             ink: 'var(--text)', muted: 'var(--muted)', brand: 'var(--brand)',
@@ -34,59 +27,66 @@
             danger: 'var(--danger)', 'sym-bg': 'var(--sym-bg)', 'sym-line': 'var(--sym-line)',
             suspect: 'var(--suspect)', 'suspect-bg': 'var(--suspect-bg)',
             mentor: 'var(--mentor)', 'on-mentor': 'var(--on-mentor)', 'mentor-soft': 'var(--mentor-soft)',
-            screen: '#05080D', reading: '#FACC15'
+            screen: 'var(--screen)', reading: '#FACC15'
           }
         }
       }
     };
   </script>
   <link rel="stylesheet" href="/static/css/style.css" />
+  <!-- theme, accent and cursor before first paint (reads cc_theme / cc_accent / cc_bg / cc_cursor) -->
+  <script src="/static/js/settings.js"></script>
 </head>
 <body class="min-h-screen flex flex-col bg-page text-ink">
 
   <!-- ===================================================================
        HEADER: brand · choose a lab · progress · random fault · help · theme
        =================================================================== -->
-  <header class="topbar-wrap sm:sticky top-0 z-30 px-3 sm:px-6 pt-3 pb-2">
-    <div class="topbar max-w-[1400px] mx-auto px-4 py-2.5 flex flex-wrap items-center gap-3">
-      <a href="/" class="flex items-center gap-2.5 shrink-0" title="DeadBread home">
-        <img src="/static/img/deadbread-mark.svg" alt="" class="w-9 h-9" />
-        <span class="leading-tight">
-          <span class="block text-lg font-extrabold tracking-tight text-ink">Dead<span class="text-grad">Bread</span></span>
-          <span class="hidden sm:block text-[11px] text-muted">Fault-finding lab · BreadboardBuddy</span>
+  <header id="site-header" class="lab-nav">
+    <div class="nav-inner max-w-[1400px] mx-auto">
+      <a href="/" class="brand" title="DeadBread home">
+        <img src="/static/img/deadbread-mark.svg" alt="" />
+        <span>
+          <span class="wordmark">DeadBread</span>
+          <span class="brand-sub">fault-finding lab</span>
         </span>
       </a>
 
-      <button id="open-lab-picker" type="button" class="ml-1 flex items-center gap-2 pl-3 pr-2.5 py-2 rounded-xl bg-raised border border-line hover:border-primary transition cursor-pointer min-w-0 max-w-full sm:max-w-md" title="Choose a lab">
-        <svg class="w-4 h-4 text-muted shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-        <span class="text-left min-w-0">
-          <span class="block text-[11px] text-muted font-medium">Current lab</span>
-          <span id="picker-current" class="block text-sm font-semibold text-ink truncate">Loading…</span>
+      <button id="open-lab-picker" type="button" class="lab-pick" title="Choose a lab">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v15H5.5A1.5 1.5 0 0 0 4 20.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v15h5.5a1.5 1.5 0 0 1 1.5 1.5z"/></svg>
+        <span class="min-w-0 flex-1">
+          <span class="lab-pick-label">Current lab</span>
+          <span id="picker-current" class="lab-pick-name">Loading…</span>
         </span>
-        <span class="ml-1 px-2 py-1 rounded-lg border border-line text-ink text-xs font-semibold shrink-0">Change</span>
+        <span class="lab-pick-cta">Change</span>
       </button>
 
-      <div class="ml-auto flex items-center gap-2 flex-wrap">
-        <div class="hidden md:flex items-center gap-3 px-3 py-2 rounded-xl border border-line text-xs text-muted">
-          <span title="Points earned">Score <strong id="score-display" class="font-mono text-ink">0</strong></span>
-          <span class="text-line">|</span>
-          <span title="Correct answers in a row">Streak <strong id="streak-display" class="font-mono text-ink">0</strong></span>
-          <span class="text-line">|</span>
-          <span title="Labs solved">Solved <strong id="solved-count" class="font-mono text-ink">0/0</strong></span>
+      <button id="nav-toggle" class="icon-btn nav-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="main-nav">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+
+      <nav id="main-nav" class="top-controls" aria-label="Main">
+        <div class="nav-stats">
+          <span title="Points earned">Score <strong id="score-display">0</strong></span>
+          <span title="Correct answers in a row">Streak <strong id="streak-display">0</strong></span>
+          <span title="Labs solved">Solved <strong id="solved-count">0/0</strong></span>
         </div>
-        <button id="random-drill-btn" type="button" class="btn-primary" title="Load a random circuit with a random fault (R)">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
-          <span class="hidden min-[380px]:inline">Random fault</span><span class="min-[380px]:hidden">Random</span>
+        <span class="nav-sep"></span>
+        <button id="random-drill-btn" type="button" class="btn-outline" title="Load a random circuit with a random fault (R)">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3.5h4.5V8M4 20 20.5 3.5M20.5 16v4.5H16M14.5 14.5l6 6M4 4l5 5"/></svg>
+          <span>Random fault</span>
         </button>
-        <button id="guide-modal-btn" type="button" class="btn-outline" title="How DeadBread works">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-          <span class="hidden sm:inline">How it works</span>
+        <button id="guide-modal-btn" type="button" class="icon-btn" title="How it works" aria-label="How it works" data-label="How it works">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.3a2.6 2.6 0 0 1 5 .9c0 1.7-2.5 2.3-2.5 3.8M12 17h.01"/></svg>
         </button>
-        <button id="theme-toggle" type="button" class="btn-outline !px-2.5" title="Switch light / dark mode" aria-label="Switch light / dark mode">
-          <svg class="icon-moon w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-          <svg class="icon-sun w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v2.5M12 20v2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M1.5 12h2.5M20 12h2.5M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"/></svg>
+        <button id="theme-toggle" type="button" class="icon-btn" title="Switch light / dark" aria-label="Switch light / dark" data-label="Light / dark">
+          <svg class="ico icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/></svg>
+          <svg class="ico icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>
         </button>
-      </div>
+        <button id="settings-btn" type="button" class="icon-btn" title="Settings" aria-label="Settings" aria-haspopup="dialog" data-label="Settings">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.5 7.5 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.5 7.5 0 0 0 2.6-1.5l2.4 1 2-3.4z"/></svg>
+        </button>
+      </nav>
     </div>
   </header>
 
@@ -95,10 +95,10 @@
     <!-- ===================================================================
          THE PROBLEM
          =================================================================== -->
-    <section class="panel panel-hero p-5 sm:p-6">
+    <section class="panel p-5 sm:p-6">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2 flex-wrap">
-          <span id="level-badge" class="px-3 py-1 rounded-full bg-primary-soft text-brand text-xs font-semibold">Analog › Ohm's law · Lab 1 of 29</span>
+          <span id="level-badge" class="mono-tag">Analog › Ohm's law · Lab 1 of 29</span>
           <span id="drill-mode-badge" class="hidden px-2 py-0.5 text-[11px] font-semibold rounded-md border border-line text-ink">Random fault</span>
           <span id="level-status-badge" class="hidden px-2 py-0.5 text-[11px] font-semibold rounded-md bg-success-soft text-success border border-success-line">✓ Solved</span>
         </div>
@@ -108,7 +108,7 @@
           <button id="next-lab-nav-btn" type="button" class="btn-ghost" title="Next lab">Next →</button>
         </div>
       </div>
-      <h1 id="circuit-title" class="mt-3 text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">Loading…</h1>
+      <h1 id="circuit-title" class="mt-3 text-2xl sm:text-3xl font-semibold text-ink">Loading…</h1>
 
       <div class="mt-3 grid gap-3 md:grid-cols-[1fr_auto] items-start">
         <div class="p-3.5 rounded-xl bg-sym-bg border border-sym-line flex items-start gap-3">
@@ -137,7 +137,7 @@
             <div class="flex items-start gap-3">
               <span class="step-num">1</span>
               <div>
-                <h2 class="text-base font-bold text-ink">Probe the circuit</h2>
+                <h2 class="text-base font-semibold text-ink">Probe the circuit</h2>
                 <p class="text-xs text-muted">Click a <span class="text-tp font-semibold">test point (TP)</span> to measure it. Click a part to mark it as your suspect.</p>
               </div>
             </div>
@@ -180,7 +180,7 @@
             <div class="flex items-start gap-3">
               <span class="step-num">2</span>
               <div>
-                <h2 class="text-base font-bold text-ink">Compare with the healthy circuit</h2>
+                <h2 class="text-base font-semibold text-ink">Compare with the healthy circuit</h2>
                 <p class="text-xs text-muted">Probing <strong id="active-probe-label" class="text-ink">TP1</strong> (black lead on ground)</p>
               </div>
             </div>
@@ -251,7 +251,7 @@
           <div class="flex items-start gap-3 mb-4">
             <span class="step-num">3</span>
             <div>
-              <h2 class="text-base font-bold text-ink">Make your diagnosis</h2>
+              <h2 class="text-base font-semibold text-ink">Make your diagnosis</h2>
               <p class="text-xs text-muted">Pick the faulty part and what's wrong with it.</p>
             </div>
           </div>
@@ -279,7 +279,8 @@
 
           <div class="mt-4 pt-4 border-t border-line">
             <button id="hint-btn" type="button" class="btn-outline w-full justify-center">
-              <span>💡 Stuck? Get a hint (<span id="hint-counter">0/3</span>)</span>
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.4 1.1 2.2h5c0-.8.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>
+              <span>Stuck? Get a hint (<span id="hint-counter" class="font-mono">0/3</span>)</span>
             </button>
             <p class="mt-1.5 text-[11px] text-muted text-center">A correct answer is worth 100 points, minus 15 for each hint.</p>
             <div id="hint-box" class="hidden mt-3 p-3 rounded-xl bg-raised border border-line text-sm text-ink leading-relaxed"></div>
@@ -298,16 +299,16 @@
   <!-- ===================================================================
        FLOATING AI LAB TUTOR
        =================================================================== -->
-  <button id="tutor-fab" type="button" class="btn-grad fixed bottom-5 right-5 z-40 w-14 h-14 rounded-full flex items-center justify-center cursor-pointer" title="AI Lab Tutor" aria-label="AI Lab Tutor" aria-expanded="false" aria-controls="tutor-panel">
-    <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4"/><circle cx="9" cy="13" r="1.2" fill="currentColor"/><circle cx="15" cy="13" r="1.2" fill="currentColor"/></svg>
-    <span class="absolute -top-1 -right-1 px-1.5 py-0.5 rounded-full bg-white text-[10px] font-extrabold leading-none text-violet-700 border border-violet-300 shadow">AI</span>
+  <button id="tutor-fab" type="button" class="tutor-fab" title="AI Lab Tutor" aria-label="AI Lab Tutor" data-tip="AI lab tutor" aria-expanded="false" aria-controls="tutor-panel">
+    <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4M9 13h.01M15 13h.01"/></svg>
+    <span class="fab-tag" aria-hidden="true">AI</span>
   </button>
 
-  <section id="tutor-panel" class="tutor-panel hidden fixed z-40 flex-col rounded-2xl border border-line bg-card shadow-2xl shadow-violet-950/40 overflow-hidden" aria-label="AI Lab Tutor">
-    <div class="px-4 py-3 panel-hero border-b border-line flex items-start justify-between gap-2">
+  <section id="tutor-panel" class="tutor-panel hidden fixed z-40 flex-col overflow-hidden" aria-label="AI Lab Tutor">
+    <div class="tutor-head px-4 py-3 border-b border-line flex items-start justify-between gap-2">
       <div class="min-w-0">
-        <h2 class="text-base font-bold text-ink flex items-center gap-2">
-          <svg class="w-5 h-5 text-mentor" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4"/><circle cx="9" cy="13" r="1.2" fill="currentColor"/><circle cx="15" cy="13" r="1.2" fill="currentColor"/></svg>
+        <h2 class="text-base font-semibold text-ink flex items-center gap-2">
+          <svg class="ico w-5 h-5 text-mentor" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4M9 13h.01M15 13h.01"/></svg>
           AI Lab Tutor
         </h2>
         <p id="tutor-model" class="text-xs text-muted">Offline helper · sees your live circuit</p>
@@ -321,21 +322,21 @@
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
         </button>
         <button id="tutor-expand-btn" type="button" class="icon-btn" title="Bigger / smaller">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
         </button>
         <button id="tutor-close-btn" type="button" class="icon-btn" title="Close">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 6l12 12M18 6L6 18"/></svg>
         </button>
       </div>
     </div>
 
     <div id="tutor-menu" class="hidden px-4 py-2.5 border-b border-line bg-raised flex-wrap gap-2 text-xs">
       <button id="tts-toggle-btn" type="button" class="btn-outline !py-1.5 !text-xs" title="Read the tutor's replies aloud">
-        <svg id="tts-icon-on" class="w-3.5 h-3.5 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
-        <svg id="tts-icon-off" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+        <svg id="tts-icon-on" class="w-3.5 h-3.5 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+        <svg id="tts-icon-off" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
         <span id="tts-label">Read replies aloud: off</span>
       </button>
-      <button id="syllabus-modal-btn" type="button" class="btn-outline !py-1.5 !text-xs" title="Give the tutor your course notes">📄 Add my course notes</button>
+      <button id="syllabus-modal-btn" type="button" class="btn-outline !py-1.5 !text-xs" title="Give the tutor your course notes"><svg class="ico w-3.5 h-3.5" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8zM14 3v5h5M8.5 13h7M8.5 16.5h5"/></svg>Add my course notes</button>
     </div>
 
     <div id="voice-status-bar" class="hidden px-4 py-2 bg-sym-bg border-b border-sym-line flex items-center justify-between gap-2 text-xs text-ink">
@@ -349,19 +350,19 @@
     <div id="ai-chat-messages" class="flex-1 overflow-y-auto p-4 space-y-3 text-sm leading-relaxed"></div>
 
     <div id="quick-prompts" class="px-3 py-2.5 border-t border-line flex flex-wrap gap-1.5">
-      <button type="button" data-prompt="Where should I probe next to narrow down the fault?" class="chip">🔍 Where do I probe next?</button>
-      <button type="button" data-prompt="Explain what my current reading means compared with the healthy circuit." class="chip">📈 Explain this reading</button>
-      <button type="button" data-prompt="How does this circuit work when it's healthy?" class="chip">💡 How does this circuit work?</button>
-      <button type="button" data-prompt="Tell me the direct answer and explain the fault." class="chip chip-danger">🙈 Show me the answer</button>
+      <button type="button" data-prompt="Where should I probe next to narrow down the fault?" class="chip"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>Where do I probe next?</button>
+      <button type="button" data-prompt="Explain what my current reading means compared with the healthy circuit." class="chip"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12c2 0 2.5-6 4.75-6S9.75 18 12 18s2.75-12 4.75-12 2.75 6 4.75 6"/></svg>Explain this reading</button>
+      <button type="button" data-prompt="How does this circuit work when it's healthy?" class="chip"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.4 1.1 2.2h5c0-.8.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>How does this circuit work?</button>
+      <button type="button" data-prompt="Tell me the direct answer and explain the fault." class="chip chip-danger"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>Show me the answer</button>
     </div>
 
     <form id="ai-chat-form" class="p-3 border-t border-line flex items-end gap-2">
       <button id="mic-btn" type="button" class="icon-btn !w-10 !h-10 shrink-0" title="Ask with your voice">
-        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>
       </button>
       <textarea id="ai-chat-input" rows="1" placeholder="Ask anything…" title="Enter to send, Shift+Enter for a new line" autocomplete="off"
         class="field flex-1 resize-none max-h-32 focus:!border-mentor"></textarea>
-      <button type="submit" class="btn-grad px-4 py-2.5 rounded-xl font-bold text-sm cursor-pointer shrink-0">Send</button>
+      <button type="submit" class="btn-primary !py-2.5 shrink-0">Send</button>
     </form>
   </section>
 
@@ -369,15 +370,15 @@
        LAB PICKER
        =================================================================== -->
   <div id="lab-picker" class="modal-backdrop fixed inset-0 z-50 hidden items-start justify-center p-4 sm:pt-16">
-    <div class="w-full max-w-4xl max-h-[85vh] flex flex-col rounded-2xl bg-card border border-line shadow-2xl overflow-hidden">
+    <div class="w-full max-w-4xl max-h-[85vh] flex flex-col modal-card overflow-hidden">
       <div class="px-5 py-4 border-b border-line flex flex-wrap items-center gap-3">
-        <h2 class="text-lg font-bold text-ink mr-auto">Choose a lab</h2>
+        <h2 class="text-lg font-semibold text-ink mr-auto">Choose a lab</h2>
         <div id="track-selector" class="flex p-1 rounded-xl bg-raised border border-line" role="group" aria-label="Subject">
           <button type="button" data-track="analog" class="seg-tab">Analog</button>
           <button type="button" data-track="digital" class="seg-tab">Digital</button>
         </div>
         <input id="lab-search" type="search" placeholder="Search labs…" class="field w-full sm:w-56" />
-        <button type="button" class="close-modal text-muted hover:text-ink text-2xl leading-none px-1 cursor-pointer" aria-label="Close">&times;</button>
+        <button type="button" class="close-modal icon-btn" aria-label="Close"><svg class="ico w-5 h-5" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </div>
       <div id="level-tabs" class="flex-1 overflow-y-auto p-5 space-y-5"></div>
       <div class="px-5 py-3 border-t border-line text-xs text-muted flex flex-wrap justify-between gap-2">
@@ -391,10 +392,10 @@
        HOW IT WORKS
        =================================================================== -->
   <div id="guide-modal" class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center p-4">
-    <div class="w-full max-w-2xl rounded-2xl bg-card border border-line shadow-2xl overflow-hidden">
+    <div class="w-full max-w-2xl modal-card overflow-hidden">
       <div class="px-5 py-4 border-b border-line flex items-center justify-between">
-        <h2 class="text-lg font-bold text-ink">Welcome to DeadBread 👋</h2>
-        <button type="button" class="close-modal text-muted hover:text-ink text-2xl leading-none px-1 cursor-pointer" aria-label="Close">&times;</button>
+        <h2 class="text-lg font-semibold text-ink">Welcome to DeadBread</h2>
+        <button type="button" class="close-modal icon-btn" aria-label="Close"><svg class="ico w-5 h-5" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </div>
       <div class="p-5 space-y-4 text-sm text-ink max-h-[75vh] overflow-y-auto leading-relaxed">
         <p>Each lab is a real circuit with <strong>one broken part</strong>. Find it the way you would on a lab bench:</p>
@@ -413,7 +414,7 @@
             <li><strong>Drifted</strong>: the part works but has the wrong value.</li>
           </ul>
         </div>
-        <p>Stuck? Press <strong>💡 Get a hint</strong>, or open the <strong class="text-mentor">AI Lab Tutor</strong> (bottom right). It coaches you without giving the answer away unless you ask.</p>
+        <p>Stuck? Press <strong>Get a hint</strong>, or open the <strong class="text-mentor">AI Lab Tutor</strong> (bottom right). It coaches you without giving the answer away unless you ask.</p>
         <p class="text-xs text-muted">Keyboard: <kbd class="kbd">1</kbd>–<kbd class="kbd">4</kbd> probe test points · <kbd class="kbd">H</kbd> hint · <kbd class="kbd">R</kbd> random fault</p>
         <div class="flex justify-end">
           <button type="button" class="close-modal btn-primary !px-5 !py-2.5">Start troubleshooting</button>
@@ -426,10 +427,10 @@
        COURSE NOTES FOR THE TUTOR
        =================================================================== -->
   <div id="syllabus-modal" class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center p-4">
-    <div class="w-full max-w-xl rounded-2xl bg-card border border-line shadow-2xl overflow-hidden">
+    <div class="w-full max-w-xl modal-card overflow-hidden">
       <div class="px-5 py-4 border-b border-line flex items-center justify-between">
-        <h2 class="text-lg font-bold text-ink">Your course notes</h2>
-        <button type="button" class="close-modal text-muted hover:text-ink text-2xl leading-none px-1 cursor-pointer" aria-label="Close">&times;</button>
+        <h2 class="text-lg font-semibold text-ink">Your course notes</h2>
+        <button type="button" class="close-modal icon-btn" aria-label="Close"><svg class="ico w-5 h-5" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </div>
       <div class="p-5 space-y-3 text-sm text-ink">
         <p>Paste formulas or notes from your lab manual. The AI Lab Tutor will use the same terms in its explanations.</p>
@@ -440,6 +441,53 @@
           <button type="button" id="save-syllabus-btn" class="btn-primary">Save notes</button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================
+       SETTINGS (theme, accent, cursor). Logic in static/js/settings.js
+       =================================================================== -->
+  <div id="settings-modal" class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="set-title">
+    <div class="modal-card set-card">
+      <div class="set-head">
+        <h2 id="set-title">Settings</h2>
+        <button type="button" id="settings-close" class="close-modal icon-btn" aria-label="Close settings"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <section class="set-sec">
+        <h3>Theme</h3>
+        <div class="seg" role="radiogroup" aria-label="Theme">
+          <button type="button" role="radio" data-theme-pick="light">Light</button>
+          <button type="button" role="radio" data-theme-pick="dark">Dark</button>
+          <button type="button" role="radio" data-theme-pick="ultra">Ultra dark</button>
+        </div>
+        <h4>Ultra dark background</h4>
+        <p class="set-note">Both sit behind glass panels that light up the pattern in your accent colour.</p>
+        <div class="seg seg-2" role="radiogroup" aria-label="Ultra dark background">
+          <button type="button" role="radio" data-bg-pick="dots">Dot matrix</button>
+          <button type="button" role="radio" data-bg-pick="print">Fingerprint</button>
+        </div>
+      </section>
+      <section class="set-sec">
+        <h3>Accent colour</h3>
+        <p class="set-note">Used for buttons, the active tab and highlights. Colours are nudged lighter or darker when needed so text stays readable.</p>
+        <div class="swatches" id="set-swatches" role="radiogroup" aria-label="Accent colour"></div>
+        <form class="hex-row" id="set-hex-form">
+          <label for="set-hex">Custom hex</label>
+          <span class="hex-prev" id="set-hex-prev"></span>
+          <input id="set-hex" type="text" maxlength="7" placeholder="#22D3EE" spellcheck="false" autocomplete="off" />
+          <button class="btn-primary" type="submit">Apply</button>
+          <button class="btn-outline" type="button" id="set-reset">Reset</button>
+        </form>
+        <p class="set-err" id="set-err" aria-live="polite"></p>
+      </section>
+      <section class="set-sec">
+        <h3>Cursor</h3>
+        <div class="seg" role="radiogroup" aria-label="Cursor">
+          <button type="button" role="radio" data-cursor-pick="iron">Soldering iron</button>
+          <button type="button" role="radio" data-cursor-pick="wand">Elder wand</button>
+          <button type="button" role="radio" data-cursor-pick="default">Normal</button>
+        </div>
+      </section>
     </div>
   </div>
 

@@ -146,8 +146,8 @@
   // =========================================================================
   const TRACK_NAME = { analog: 'Analog', digital: 'Digital' };
 
-  // ---- Theme (light is the default; dark sets html[data-theme="dark"]) ----
-  const isDark = () => document.documentElement.getAttribute('data-theme') === 'dark';
+  // ---- Theme (settings.js sets html[data-theme] = dark | light; ultra dark keeps "dark") ----
+  const isDark = () => document.documentElement.getAttribute('data-theme') !== 'light';
   // Schematic palette (kit.js draws in the dark palette) -> light-mode colours.
   // In light mode the wires are drawn dark slate; the probed test point stays red.
   const LIGHT_SVG = {
@@ -163,15 +163,11 @@
     '#334155': '#94A3B8'  // dim strokes
   };
   function themeSvg(svg) {
-    if (isDark()) return svg.replace(/#0c121e\b/gi, '#160F2E'); // violet-tinted part bodies
+    if (isDark()) return svg.replace(/#0c121e\b/gi, document.documentElement.classList.contains('ultra') ? '#000000' : '#12161B');
     return svg.replace(/#[0-9a-fA-F]{6}\b/g, (hex) => LIGHT_SVG[hex.toLowerCase()] || hex);
   }
-  function setTheme(theme) {
-    if (theme === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
-    else document.documentElement.removeAttribute('data-theme');
-    try { localStorage.setItem('deadbread.theme', theme); } catch (_) { /* ignore */ }
-    renderSchematic();
-  }
+  // settings.js fires this after every theme change; the schematic colours depend on the theme.
+  window.addEventListener('deadbread:theme', () => { if (getCurrentLab()) renderSchematic(); });
 
   function renderTrackButtons() {
     el.trackSelector.querySelectorAll('button[data-track]').forEach((btn) => {
@@ -263,7 +259,7 @@
     const light = !isDark();
     const RED = light ? '#B91C1C' : '#EF4444';
     const CYAN = light ? '#0369A1' : '#38BDF8';
-    const PAD = light ? '#FFFFFF' : '#120D26';
+    const PAD = light ? '#FFFFFF' : '#0F1317';
 
     const probesSvg = probes.map((p) => {
       const isActive = p.id === state.activeProbeId;
@@ -272,7 +268,7 @@
           ${isActive ? `<circle cx="${p.x}" cy="${p.y}" r="14" fill="none" stroke="${RED}" stroke-width="2" class="active-probe-pulse"/>` : ''}
           <circle class="probe-outer" cx="${p.x}" cy="${p.y}" r="10" fill="${PAD}" stroke="${isActive ? RED : CYAN}" stroke-width="2.2"/>
           <circle cx="${p.x}" cy="${p.y}" r="4" fill="${isActive ? RED : CYAN}"/>
-          <rect x="${p.x - 22}" y="${p.y - 29}" width="44" height="16" rx="4" fill="${PAD}" fill-opacity="0.95" stroke="${isActive ? RED : (light ? '#E2DCF2' : '#352B5E')}" stroke-width="1"/>
+          <rect x="${p.x - 22}" y="${p.y - 29}" width="44" height="16" rx="4" fill="${PAD}" fill-opacity="0.95" stroke="${isActive ? RED : (light ? '#DFE2E6' : '#2C343E')}" stroke-width="1"/>
           <text x="${p.x}" y="${p.y - 18}" fill="${isActive ? RED : CYAN}" font-size="10" font-weight="bold" font-family="JetBrains Mono" text-anchor="middle">${p.id}</text>
         </g>
       `;
@@ -364,7 +360,7 @@
   // =========================================================================
   const SCOPE_COL = {
     live: '#34d399', vi: '#a78bfa', ref: '#fb923c', peak: '#f87171', reading: '#FACC15',
-    grid: 'rgba(124, 104, 190, 0.28)', axis: 'rgba(167, 139, 250, 0.55)', text: '#A7A1C6'
+    grid: 'rgba(154, 163, 174, 0.16)', axis: 'rgba(154, 163, 174, 0.42)', text: '#9AA3AE'
   };
   let scopeSignature = '';
 
@@ -484,7 +480,7 @@
     const X = (tSec) => L + (tSec / tSpan) * pw;
     const Y = (v) => T + ((yMax - v) / (yMax - yMin)) * ph;
 
-    ctx.fillStyle = '#0D0A1C';
+    ctx.fillStyle = '#07090B';
     ctx.fillRect(0, 0, W, H);
 
     ctx.font = '11px ui-sans-serif, system-ui, sans-serif';
@@ -851,7 +847,18 @@
     setTimeout(() => el.labSearch.focus(), 30);
   });
 
-  document.getElementById('theme-toggle').addEventListener('click', () => setTheme(isDark() ? 'light' : 'dark'));
+  document.getElementById('theme-toggle').addEventListener('click', () => window.DBSettings.toggleTheme());
+
+  // Phone header: the hamburger opens the nav; picking anything in it closes it again.
+  const siteHeader = document.getElementById('site-header');
+  const navToggle = document.getElementById('nav-toggle');
+  function setNavOpen(open) {
+    siteHeader.classList.toggle('nav-open', open);
+    navToggle.setAttribute('aria-expanded', String(open));
+    navToggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+  }
+  navToggle.addEventListener('click', () => setNavOpen(!siteHeader.classList.contains('nav-open')));
+  document.getElementById('main-nav').addEventListener('click', (e) => { if (e.target.closest('button')) setNavOpen(false); });
 
   el.prevLabBtn.addEventListener('click', () => { state.drillLab = null; loadLab(state.labIndex - 1); });
   el.nextLabNavBtn.addEventListener('click', () => { state.drillLab = null; loadLab(state.labIndex + 1); });
@@ -1082,15 +1089,25 @@
   }
 
   // Modals (lab picker, how it works, course notes)
-  const MODALS = [el.labPicker, el.guideModal, el.syllabusModal];
+  const settingsModal = document.getElementById('settings-modal');
+  const settingsBtn = document.getElementById('settings-btn');
+  const MODALS = [el.labPicker, el.guideModal, el.syllabusModal, settingsModal];
   function openModal(m) {
     MODALS.forEach((x) => { x.classList.add('hidden'); x.classList.remove('flex'); });
     m.classList.remove('hidden');
     m.classList.add('flex');
   }
   function closeModals() {
+    const wasSettings = !settingsModal.classList.contains('hidden');
     MODALS.forEach((x) => { x.classList.add('hidden'); x.classList.remove('flex'); });
+    if (wasSettings && settingsBtn.offsetParent) settingsBtn.focus();
   }
+  settingsBtn.addEventListener('click', () => {
+    window.DBSettings.render();
+    document.getElementById('set-err').textContent = '';
+    openModal(settingsModal);
+    setTimeout(() => document.getElementById('settings-close').focus(), 0);
+  });
   el.syllabusModalBtn.addEventListener('click', () => openModal(el.syllabusModal));
   el.guideModalBtn.addEventListener('click', () => openModal(el.guideModal));
   document.querySelectorAll('.close-modal').forEach((btn) => btn.addEventListener('click', closeModals));
