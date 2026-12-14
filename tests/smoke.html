@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="UTF-8" /><title>DeadBread UI smoke test</title></head>
+<body>
+  <!--
+    End-to-end UI smoke test. Serve the project root with any static server, e.g.
+      python -m http.server 8930
+    then open http://localhost:8930/tests/smoke.html (or run it headless with --dump-dom).
+    For every lab it clicks the tab, every probe and switch, submits the correct
+    diagnosis, and runs random drills, recording any JavaScript error.
+  -->
+  <pre id="out">running…</pre>
+  <iframe id="app" src="/templates/index.html" style="width:1600px;height:1000px"></iframe>
+  <script>
+    const out = document.getElementById('out');
+    const frame = document.getElementById('app');
+    const problems = []; let steps = 0;
+    frame.addEventListener('load', () => {
+      const w = frame.contentWindow; const d = frame.contentDocument;
+      w.addEventListener('error', (e) => problems.push(`JS error: ${e.message} @ ${e.filename}:${e.lineno}`));
+      setTimeout(() => {
+        try {
+          const labs = w.DB.labs;
+          ['analog', 'digital'].forEach((track) => {
+            d.querySelector(`#track-selector button[data-track="${track}"]`).click();
+            labs[track].forEach((lab, idx) => {
+              const tab = d.querySelector(`#level-tabs button[data-idx="${idx}"]`);
+              if (!tab) { problems.push(`${lab.id}: no tab button`); return; }
+              tab.click(); steps += 1;
+              const svg = d.getElementById('schematic-svg');
+              if (!svg.querySelector('.comp-group')) problems.push(`${lab.id}: schematic has no clickable parts`);
+              if (d.getElementById('circuit-title').textContent !== lab.title) problems.push(`${lab.id}: title not shown`);
+              d.querySelectorAll('#probe-buttons button').forEach((b) => {
+                b.click(); steps += 1;
+                const v = d.getElementById('dmm-vdc').textContent;
+                if (!v || /NaN|undefined/.test(v)) problems.push(`${lab.id} ${b.textContent}: DMM shows "${v}"`);
+              });
+              d.querySelectorAll('#digital-switch-buttons button').forEach((b) => { b.click(); steps += 1; });
+              const sel = d.getElementById('select-component');
+              if (![...sel.options].some((o) => o.value === lab.faultComponent)) problems.push(`${lab.id}: fault component missing from dropdown`);
+              sel.value = lab.faultComponent; d.getElementById('select-fault-type').value = lab.faultType;
+              d.getElementById('submit-diagnosis-btn').click(); steps += 1;
+              const fb = d.getElementById('diagnosis-feedback').textContent;
+              if (!/Fault Confirmed/.test(fb)) problems.push(`${lab.id}: correct diagnosis was not accepted (${fb.trim().slice(0, 60)})`);
+              d.getElementById('hint-btn').click();
+            });
+          });
+          for (let k = 0; k < 40; k++) {
+            d.getElementById('random-drill-btn').click(); steps += 1;
+            const title = d.getElementById('circuit-title').textContent;
+            if (!/Fault Variant/.test(title)) problems.push(`drill ${k}: title "${title}"`);
+            d.querySelectorAll('#probe-buttons button').forEach((b) => b.click());
+          }
+          const solved = d.getElementById('solved-count').textContent;
+          out.textContent = JSON.stringify({ ok: problems.length === 0, steps, solved, problems: [...new Set(problems)] }, null, 2);
+        } catch (e) {
+          out.textContent = `HARNESS ERROR: ${e.stack}`;
+        }
+      }, 1500);
+    });
+  </script>
+</body>
+</html>

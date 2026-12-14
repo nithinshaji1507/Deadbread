@@ -20,7 +20,9 @@
   };
   const FONT = 'JetBrains Mono';
 
+  const esc = (s) => String(s).replace(/&(?!amp;|lt;|gt;)/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   function txt(x, y, s, o = {}) {
+    s = esc(s);
     return `<text${o.cls ? ` class="${o.cls}"` : ''} x="${x}" y="${y}" fill="${o.fill || COL.sub}" font-size="${o.size || 11}" font-family="${FONT}" text-anchor="${o.anchor || 'middle'}"${o.bold ? ' font-weight="bold"' : ''}>${s}</text>`;
   }
   function line(x1, y1, x2, y2, color = COL.sig, w = 2.5) {
@@ -201,10 +203,9 @@
     let outStart = end;
     if (inv) { body += `<circle cx="${end + 4}" cy="${y}" r="4" ${st}/>`; outStart = end + 8; }
     leads += line(outStart, y, x + 70, y, COL.sig, 2.2);
-    return group(id, [x + 2, y - hh - 4, 64, 2 * hh + 34],
+    return group(id, [x + 2, y - hh - 4, 64, 2 * hh + 22],
       body + leads +
-      txt(x + 33, y + hh + 14, id, { cls: 'comp-label', fill: COL.lbl, size: 11, bold: true }) +
-      (part ? txt(x + 33, y + hh + 25, part, { size: 9.5 }) : ''));
+      `<text class="comp-label" x="${x + 33}" y="${y + hh + 13}" fill="${COL.lbl}" font-size="10.5" font-weight="bold" font-family="${FONT}" text-anchor="middle">${id}${part ? `<tspan fill="${COL.sub}" font-weight="normal"> ${part}</tspan>` : ''}</text>`);
   };
   const LOGIC = {
     AND: (a) => +a.every(Boolean), NAND: (a) => +!a.every(Boolean),

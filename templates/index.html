@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" type="image/svg+xml" href="/static/img/deadbread-mark.svg" />
-  <title>DeadBread — Analog &amp; Circuit Troubleshooting Simulator (Find the Fault)</title>
+  <title>DeadBread — Analog &amp; Digital Circuit Troubleshooting Simulator (Find the Fault)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -50,17 +50,17 @@
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> BENCH LIVE
             </span>
           </div>
-          <p class="text-[11px] text-slate-400 hidden sm:block">Analog, Passive Filters &amp; Digital Logic Circuit Troubleshooting Simulator</p>
+          <p class="text-[11px] text-slate-400 hidden sm:block">Analog &amp; Digital Electronics Circuit Troubleshooting Simulator</p>
         </div>
       </div>
 
       <!-- Domain Track Switcher -->
       <div class="flex items-center gap-1 p-1 rounded-xl bg-bench-950/95 border border-slate-800/90 shadow-inner" id="track-selector" role="group" aria-label="ECE Subject Track">
         <button type="button" data-track="analog" class="px-3.5 py-1.5 rounded-lg text-[11px] font-mono font-bold transition cursor-pointer bg-sky-500/20 text-sky-300 border border-sky-500/45 shadow-sm">
-          Track A: Analog &amp; Filters
+          Track A: Analog Electronics
         </button>
         <button type="button" data-track="digital" class="px-3.5 py-1.5 rounded-lg text-[11px] font-mono font-bold transition cursor-pointer text-slate-400 hover:text-slate-200 border border-transparent">
-          Track B: Digital Logic
+          Track B: Digital Electronics
         </button>
       </div>
 
@@ -68,7 +68,7 @@
       <div class="flex items-center gap-2 flex-wrap">
         <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-bench-950/80 border border-slate-800/90" title="Curated Labs Solved">
           <span class="text-[11px] text-slate-400">Labs</span>
-          <span id="solved-count" class="font-mono text-xs font-bold text-emerald-400">0/14</span>
+          <span id="solved-count" class="font-mono text-xs font-bold text-emerald-400">0/0</span>
         </div>
         <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-bench-950/80 border border-slate-800/90" title="Total Exercises Solved (Curated + Drills)">
           <span class="text-[11px] text-slate-400">Practice</span>
@@ -126,7 +126,7 @@
           <div class="hidden xl:flex items-center gap-3 text-[11px] font-mono text-slate-400 shrink-0">
             <span>Shortcuts: <kbd class="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300">1-4</kbd> Probes • <kbd class="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300">H</kbd> Hint • <kbd class="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300">R</kbd> Random Drill</span>
             <span class="text-slate-700">|</span>
-            <span id="track-info-pill" class="text-sky-400/90">Analog, Diodes &amp; Passive Filters (8 Labs)</span>
+            <span id="track-info-pill" class="text-sky-400/90">Analog Electronics</span>
           </div>
         </div>
         <nav aria-label="Circuit Troubleshooting Labs" class="flex items-center gap-1.5 overflow-x-auto max-w-full pb-0.5" id="level-tabs"></nav>
@@ -505,6 +505,9 @@
     </div>
   </div>
 
+  <script src="/static/js/labs/kit.js"></script>
+  <script src="/static/js/labs/analog.js"></script>
+  <script src="/static/js/labs/digital.js"></script>
   <script src="/static/js/app.js"></script>
 </body>
 </html>

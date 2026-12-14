@@ -520,7 +520,7 @@
       { comp: 'R1', mode: 'open', explanation: 'R1 is OPEN, so the LED gets no current and its anode node drops to 0 V, even though the regulator output is a healthy +5 V.' }
     ],
     render({ S, vals }) {
-      const u = S.ic('U1', 330, 80, 100, 70, '7805', 'IN  GND  OUT', { L: ['IN'], R: ['OUT'], B: ['GND'] });
+      const u = S.ic('U1', 330, 80, 100, 70, '7805', '', { L: ['IN'], R: ['OUT'], B: ['GND'] });
       return S.dc('V1', 90, 215, 'V1|+12 V') +
         S.wire([[90, 191], [90, 115], u.pin('IN')], S.COL.pwr) + S.dot(200, 115) +
         S.cap('C1', [200, 115], [200, 320], 'C1|0.33 µF') + u.svg +

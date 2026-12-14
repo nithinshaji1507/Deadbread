@@ -1,57 +1,54 @@
 # DeadBread — Circuit Troubleshooting Simulator
 
-Browser-based "Find the Fault" trainer for ECE students. Each lab shows a schematic with a hidden faulty component; the student probes test points (TP1–TP4) with a simulated multimeter and oscilloscope, compares live readings to healthy references, then submits a diagnosis (component + fault mode). Includes a random drill generator, hints, scoring/streaks, a rule-based "Socratic mentor" chat with voice in/out, and a syllabus-notes modal.
+Browser-based "Find the Fault" trainer for ECE students. Each lab shows a schematic with one hidden faulty component; the student probes test points with a simulated multimeter and oscilloscope, compares live readings to healthy references, then submits a diagnosis (component + fault mode). Includes random fault drills, hints, scoring/streaks, a Gemini-backed "Socratic mentor" chat with voice in/out, and a syllabus-notes modal.
 
-DeadBread (formerly "ECE LabBench") is being integrated into a larger site, **BreadboardBuddy**, as one of its sections — keep naming, tone and styling compatible with that. The name appears in `app.py` (docstring, `DeadBreadRequestHandler`, health JSON, log lines, startup banner) and in `templates/index.html` (`<title>`, header, guide-modal heading). The project folder is still named `ECE LABBENCH`.
+DeadBread (formerly "ECE LabBench") is being integrated into a larger site, **BreadboardBuddy**, as one of its sections — keep naming, tone and styling compatible with that. The project folder is still named `ECE LABBENCH`. GitHub repo: `nithinshaji1507/Deadbread` (the local folder is not a git repo).
 
 ## Run
 
 ```
-python app.py          # serves on http://localhost:8000
+python app.py          # http://localhost:8000
 ```
 
-- No dependencies beyond the Python standard library (no Flask, no requirements.txt, no build step).
-- `HOST` / `PORT` env vars (defaults `0.0.0.0` / `8000`). Deployed on Render with start command `python app.py`.
-- Not a git repo yet.
+- Python standard library only (no requirements.txt, no build step). `HOST` / `PORT` env vars (defaults `0.0.0.0` / `8000`).
+- Render: `render.yaml` Blueprint (`python app.py`, health check `/health`, `GEMINI_API_KEY` entered in the Render dashboard — `sync: false`).
+- AI mentor key: `.env` (git-ignored; template in `.env.example`) holds `GEMINI_API_KEY` and optional `GEMINI_MODEL` (default `gemini-2.5-flash`). A non-empty `.env` value **overrides** the process environment. Note: this machine has an old, invalid `GEMINI_API_KEY` Windows env var (HTTP 401), so the `.env` override matters locally.
 
 ## Layout
 
 | File | Role |
 |---|---|
-| `app.py` | Stdlib `ThreadingHTTPServer`. Routes: `/health` → JSON, `/static/*` → files from `static/` (path-traversal guarded), everything else → `templates/index.html`. Also exposes an optional WSGI `application()` with the same routing — keep the two in sync. |
-| `templates/index.html` | Entire UI markup. Tailwind via CDN (config inline, custom `bench-*` dark palette), Inter + JetBrains Mono fonts. Not a Jinja template — served as raw bytes, loaded **once at startup** (restart the server after editing it). |
-| `static/js/app.js` | All app logic in one IIFE (~2300 lines). |
-| `static/css/style.css` | Small custom styles (e.g. `.hw-panel`, schematic hover). |
-| `static/img/deadbread-mark.svg` | Logo mark: toast slice whose face is a breadboard (red/blue rails, holes), X-eyes, scope-trace mouth that flatlines sky→rose. Used as header icon and favicon. Colors: crust amber `#fbbf24→#b45309`, face `#0c121e`, trace `#38bdf8`/`#f43f5e`. |
-| `static/img/deadbread-logo.svg` | Horizontal lockup: mark + "Dead**Bread**" (white/amber, Inter 800) + "FIND THE FAULT" (sky, mono). For BreadboardBuddy nav/cards. |
+| `app.py` | Stdlib `ThreadingHTTPServer`. Routes: `/health`, `/api/mentor/status` (GET → `{enabled, model}`), `/api/mentor` (POST → calls Gemini `generateContent`, key stays server-side), `/static/*` (traversal-guarded), else `templates/index.html`. A WSGI `application()` mirrors the routes — keep both in sync. |
+| `templates/index.html` | Entire UI markup (Tailwind CDN, `bench-*` palette). Served as raw bytes, loaded **once at startup** — restart after editing. Loads `labs/kit.js`, `labs/analog.js`, `labs/digital.js`, then `app.js`. |
+| `static/js/labs/kit.js` | Schematic primitives (`S.res/cap/diode/led/bat/sw/ac/dc/npn/ic/gate/lamp/bit`…), measurement formatting, and the lab builders `analogLab`, `digitalLab`, `gateLab`. Exposes `window.DB.kit` and `window.DB.labs`. |
+| `static/js/labs/analog.js` | 29 analog labs: Ohm's-law divider, Wheatstone bridge, 13 clippers, 6 clampers, doubler/tripler/quadrupler, 7805 regulator, RC LPF/HPF, CE amplifier, BJT switch. |
+| `static/js/labs/digital.js` | 26 digital labs: switch AND/OR, RTL NOT/NOR/NAND, basic gate ICs, NAND/NOR universal (XOR, AND/OR, SOP, POS), half/full adders (+NAND-only, NOR-only), half/full subtractors, parity gen/check (even/odd), 7483 adder, CLA, 7485 comparator, 2×2 multiplier, adder/subtractor, BCD adder. K-maps / Boolean converter / Boolean laws were deliberately left out ("just circuits"). |
+| `static/js/app.js` | UI engine (IIFE): state, rendering, oscilloscope, `loadLab`, random drills, diagnosis check, mentor chat (`askMentor` → `/api/mentor`, falls back to keyword-based `generateMentorReply`), voice, shortcuts. |
+| `static/img/deadbread-mark.svg`, `deadbread-logo.svg` | Logo mark (toast-slice breadboard, X-eyes, flatlining scope trace; header + favicon) and horizontal lockup for BreadboardBuddy. |
+| `tests/check.html` | **Circuit error checker** (see below). |
+| `tests/gallery.html` | Renders every schematic with probes: `?track=analog&from=0&n=8`. |
+| `tests/smoke.html` | End-to-end UI test in an iframe (clicks every lab/probe/switch, submits the right answer, runs 40 drills). Needs an HTTP server at the project root. |
 
-## app.js structure (numbered section banners)
+## How labs work
 
-1. **`LAB_DATABASE`** — `{ analog: [a1…a8], digital: [d1…d6] }`. Bulk of the file.
-2. **`state`** object + **`el`** DOM reference map (by element id).
-3. Helpers: `getCurrentLab()` (returns `state.drillLab` if active), `getCurrentProbes()`, `getCurrentProbeTelemetry()`.
-4. Rendering: track/category/level tabs, `renderDigitalControls`, `renderSchematic`, `updateInstruments`, `updateHeaderStats`.
-5. Oscilloscope canvas (`sampleWave`, `drawOscilloscope` via `requestAnimationFrame`).
-6. `loadLab`, `generateRandomDrill`, `verifyDiagnosis`.
-7. Mentor chat: `generateMentorReply` is **keyword/regex-based, no LLM or network calls**; TTS via `speechSynthesis`, STT via Web Speech API.
-8. Event listeners, modals, keyboard shortcuts (`1–4` select probe, `H` hint, `R` random drill).
+Labs are **models, not hand-typed readings**. Each lab definition supplies a `model(fault, inputs)` (analog: node → DC number or `f(t)` waveform over one period) or `evaluate(fault, inputs)` (digital: node → `0`/`1`/`'Z'` floating/`{V: volts}`), a `render(...)` schematic, `probes: [{id, node, label, x, y}]`, `components`, and `faults: [{comp, mode, explanation, symptom?}]`. `faults[0]` is the curated lab; the rest become random-drill variants (`drillVariants[i].lab`, built lazily). Symptom text (if omitted), the 3 hints and the first-bad-test-point hint are generated automatically by `assemble()` in kit.js, and switch inputs start in the combination that shows the fault.
 
-## Lab schema
+- `gateLab` builds gate-level circuits from a netlist (`gates: [{id, type, in, out, x, y, part, via?}]`) with auto-drawn input rails, orthogonal wires (`via` = x of the vertical jog per input), output lamps, and a TP on every gate output. Gate faults: `{mode:'short', to:0|1}` (output stuck) and `{mode:'floating', pin:i}` (input reads 1).
+- Every digital lab has `truth(inputs)` (textbook function); analog labs have `expect: {TPn: {mean|min|max|pp, tol?}}` (hand-computed textbook values). The checker compares the healthy model against these.
+- `faultType` must be one of the UI's modes: `open`, `short`, `reversed`, `floating`, `drifted`.
+- Schematic canvas is `viewBox="0 0 820 390"`; clickable parts are `<g class="comp-group" data-comp="ID">` and `data-comp` must be a component id. Text passed through `S.txt` is XML-escaped; raw template strings are not (a bare `<` broke the 7485 lab once).
 
-Analog lab: `id, category, code, shortName, title, expectedSpec, symptom, faultComponent, faultType, faultExplanation, hints[], components[{id,name,x,y,w,h}], probes[], drillVariants[], renderSvg()`.
+## Verify after any lab change
 
-- Each probe: `id, label, x, y, vdc, vpp, freq, healthyVdc, healthyVpp, healthyFreq, wave, healthyWave, scopeScale`. `wave` = `{ type, offset, amp, freq }`.
-- `drillVariants[]`: `{ comp, mode, symptom, explanation, nodes: { TPn: {vdc,vpp,freq,wave} } }` — overrides probe values for a random drill.
-- `renderSvg()` returns SVG markup; clickable parts are `<g class="comp-group" data-comp="ID">` with a `.comp-hit-box` rect. `data-comp` must match a `components[].id`.
+```
+msedge --headless --disable-gpu --allow-file-access-from-files --virtual-time-budget=30000 --dump-dom file:///<project>/tests/check.html
+```
 
-Digital lab: same metadata plus `inputs[{id,label,state}]`, `evalHealthy(inp)`, `evalFaulty(inp)`, and `probeMap(inp, healthy, faulty)` that returns probe readings computed from the toggle switches instead of a static `probes[]`. Digital labs currently have **no** `drillVariants`, so random drills only pick analog labs (`generateRandomDrill` uses `baseLab.probes`, which digital labs don't have).
-
-`faultType` must be one of the `<select id="select-fault-type">` values in index.html: `open`, `short`, `reversed`, `floating`, `drifted`.
+The JSON report flags: healthy circuit ≠ textbook (all truth-table rows / analog values), faults that are undetectable or indistinguishable from another fault in the same lab, faults on unknown components or modes, SVG that doesn't parse, NaN readings, off-canvas probes, schematic parts missing from the component list. Last run: 55 labs, 188 faults, 1609 value checks, 0 errors. For visuals, screenshot `tests/gallery.html`; for the UI, serve the root (`python -m http.server`) and dump `tests/smoke.html`.
 
 ## Conventions / gotchas
 
-- No persistence: score, streak, solved labs and syllabus notes live in memory and reset on reload.
+- No persistence: score, streak, solved labs, syllabus notes and chat reset on reload.
 - Scoring: correct diagnosis = `max(40, 100 − 15 × hintsRevealed)`; wrong answer resets streak.
-- Schematic is drawn into `#schematic-svg` with a fixed `viewBox="0 0 820 390"`; probe/component `x,y` must line up with what `renderSvg()` draws.
-- UI copy uses real units/symbols (Ω, µF, ±, —); keep the file UTF-8.
-- When adding a lab, also check the header text "14 curated labs" (section 1 banner) and any counts in the UI.
+- The mentor sends the hidden fault to Gemini with instructions not to reveal it unless the student explicitly asks; replies support only `**bold**` and `` `code` `` formatting.
+- UI copy uses real units/symbols (Ω, µF, ±, ′, ⊕); keep files UTF-8.

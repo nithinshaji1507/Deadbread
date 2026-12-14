@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <title>DeadBread circuit checker</title>
+</head>
+<body>
+  <!--
+    Error-checks every DeadBread circuit. Open in a browser, or run headless:
+      msedge --headless --disable-gpu --allow-file-access-from-files --dump-dom file:///<path>/tests/check.html
+    The result is a JSON report in the "out" element.
+  -->
+  <pre id="out">running…</pre>
+  <script>window.onerror = (m, src, line) => { document.getElementById('out').textContent += `\nSCRIPT ERROR: ${m} @ ${src}:${line}`; };</script>
+  <script src="../static/js/labs/kit.js"></script>
+  <script src="../static/js/labs/analog.js"></script>
+  <script src="../static/js/labs/digital.js"></script>
+  <script>
+  (function () {
+    const errors = []; const warnings = [];
+    const err = (lab, msg) => errors.push(`${lab}: ${msg}`);
+    const warn = (lab, msg) => warnings.push(`${lab}: ${msg}`);
+    const MODES = ['open', 'short', 'reversed', 'floating', 'drifted'];
+    const { combos, sameReading } = window.DB.kit;
+    let labCount = 0; let faultCount = 0; let comboChecks = 0;
+
+    function svgProblems(svg) {
+      const doc = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg">${svg}</svg>`, 'image/svg+xml');
+      const pe = doc.getElementsByTagName('parsererror');
+      if (pe.length) return { bad: pe[0].textContent.slice(0, 160) };
+      const comps = [...doc.querySelectorAll('[data-comp]')].map((g) => g.getAttribute('data-comp'));
+      return { comps, nan: /NaN|undefined/.test(svg) };
+    }
+
+    function signature(spec, fault) {
+      return combos(spec.inputs).map((c) => {
+        const r = spec.read(fault, c);
+        const o = spec.outputs ? spec.outputs(fault, c) : {};
+        return JSON.stringify([spec.probes.map((p) => [r[p.id].vdc, r[p.id].vpp, r[p.id].freq]), o]);
+      }).join('|');
+    }
+
+    ['analog', 'digital'].forEach((track) => {
+      const seen = new Set();
+      window.DB.labs[track].forEach((lab) => {
+        labCount += 1;
+        const spec = lab._spec; const id = lab.id;
+        if (seen.has(id)) err(id, 'duplicate lab id'); seen.add(id);
+        ['category', 'code', 'shortName', 'title', 'expectedSpec', 'symptom'].forEach((k) => { if (!lab[k]) err(id, `missing ${k}`); });
+
+        // --- components & probes
+        const compIds = spec.components.map((c) => c.id);
+        if (new Set(compIds).size !== compIds.length) err(id, 'duplicate component ids');
+        const probeIds = spec.probes.map((p) => p.id);
+        if (new Set(probeIds).size !== probeIds.length) err(id, 'duplicate probe ids');
+        spec.probes.forEach((p) => {
+          if (!(p.x >= 8 && p.x <= 812 && p.y >= 30 && p.y <= 385)) err(id, `${p.id} placed off-canvas at (${p.x}, ${p.y})`);
+        });
+
+        // --- every fault scenario
+        const sigs = [];
+        const healthySig = signature(spec, null);
+        spec.faults.forEach((f, k) => {
+          faultCount += 1;
+          const tag = `${id} fault#${k} ${f.comp}/${f.mode}`;
+          if (!compIds.includes(f.comp)) err(tag, `faulty component "${f.comp}" is not in the component list`);
+          if (!MODES.includes(f.mode)) err(tag, `fault mode "${f.mode}" is not selectable in the UI`);
+          if (!f.explanation) err(tag, 'missing explanation');
+          const built = k === 0 ? lab : lab.drillVariants[k - 1].lab;
+          if (/No measurable difference/.test(built.symptom)) err(tag, 'fault produces no measurable symptom');
+          const sig = signature(spec, f);
+          if (sig === healthySig) err(tag, 'fault is UNDETECTABLE: every reading and output matches the healthy circuit');
+          const dup = sigs.find((s) => s.sig === sig);
+          if (dup) err(tag, `fault is AMBIGUOUS: identical readings to ${dup.tag}`);
+          sigs.push({ sig, tag });
+          // render every combo for SVG + NaN checks (bounded)
+          combos(spec.inputs).slice(0, 16).forEach((c) => {
+            const svg = built.renderSvg(c);
+            const pr = svgProblems(svg);
+            if (pr.bad) err(tag, `SVG does not parse: ${pr.bad}`);
+            else {
+              if (pr.nan) err(tag, 'SVG contains NaN/undefined');
+              pr.comps.forEach((cid) => { if (!compIds.includes(cid)) err(tag, `schematic part "${cid}" is not in the component list`); });
+              if (k === 0 && c === combos(spec.inputs)[0]) {
+                compIds.forEach((cid) => { if (!pr.comps.includes(cid)) warn(id, `component "${cid}" is not clickable on the schematic`); });
+              }
+            }
+            const pm = built.probeMap(c);
+            Object.keys(pm).forEach((pid) => {
+              const q = pm[pid];
+              if ([q.vdc, q.vpp, q.freq, q.healthyVdc].some((s) => /NaN|undefined|Infinity/.test(String(s)))) err(tag, `${pid} reading is invalid: ${q.vdc} / ${q.vpp}`);
+            });
+          });
+        });
+
+        // --- healthy circuit correctness
+        if (spec.kind === 'digital') {
+          if (!spec.truth) err(id, 'no truth table to verify against');
+          else {
+            combos(spec.inputs).forEach((c) => {
+              if (spec.validInput && !spec.validInput(c)) return;
+              comboChecks += 1;
+              const got = spec.outputs(null, c); const want = spec.truth(c);
+              Object.keys(want).forEach((key) => {
+                if (String(got[key]) !== String(want[key])) err(id, `HEALTHY circuit wrong for ${JSON.stringify(c)}: ${key} = ${got[key]}, textbook says ${want[key]}`);
+              });
+            });
+          }
+        } else {
+          const ex = spec.expect || {};
+          if (!Object.keys(ex).length && !spec.inputs) warn(id, 'no textbook expectations to verify against');
+          const r = spec.read(null, {});
+          Object.keys(ex).forEach((pid) => {
+            const m = r[pid]; if (!m) { err(id, `expect refers to unknown probe ${pid}`); return; }
+            const e = ex[pid]; const tol = e.tol ?? 0.06;
+            ['mean', 'min', 'max', 'pp'].forEach((key) => {
+              if (e[key] === undefined) return;
+              comboChecks += 1;
+              const got = m[key];
+              if (Math.abs(got - e[key]) > tol) err(id, `HEALTHY ${pid} ${key} = ${got.toFixed(3)} V, textbook value ${e[key]} V (±${tol})`);
+            });
+          });
+        }
+      });
+    });
+
+    document.getElementById('out').textContent = JSON.stringify({
+      ok: errors.length === 0,
+      labs: labCount, analog: window.DB.labs.analog.length, digital: window.DB.labs.digital.length,
+      faults: faultCount, valueChecks: comboChecks, errors: [...new Set(errors)], warnings: [...new Set(warnings)]
+    }, null, 2);
+  })();
+  </script>
+</body>
+</html>

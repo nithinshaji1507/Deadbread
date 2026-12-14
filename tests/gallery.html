@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <title>DeadBread schematic gallery</title>
+  <style>
+    body { margin: 0; background: #040811; color: #e2e8f0; font: 13px 'JetBrains Mono', Consolas, monospace; }
+    .grid { display: grid; grid-template-columns: repeat(2, 820px); gap: 10px; padding: 10px; }
+    .cell { border: 1px solid #1e293b; border-radius: 8px; overflow: hidden; }
+    .cell h3 { margin: 0; padding: 4px 8px; font-size: 13px; background: #0c121e; color: #7dd3fc; }
+    svg { display: block; width: 820px; height: 390px; }
+  </style>
+</head>
+<body>
+  <!-- Visual review of every schematic: gallery.html?track=analog&from=0&n=8 -->
+  <div class="grid" id="grid"></div>
+  <script src="../static/js/labs/kit.js"></script>
+  <script src="../static/js/labs/analog.js"></script>
+  <script src="../static/js/labs/digital.js"></script>
+  <script>
+    const q = new URLSearchParams(location.search);
+    const track = q.get('track') || 'analog'; const from = +(q.get('from') || 0); const n = +(q.get('n') || 8);
+    const labs = window.DB.labs[track].slice(from, from + n);
+    document.getElementById('grid').innerHTML = labs.map((lab) => {
+      const inp = {}; (lab.inputs || []).forEach((i) => { inp[i.id] = i.state; });
+      const pm = lab.probeMap(inp);
+      const probes = Object.keys(pm).map((id) => { const p = pm[id];
+        return `<circle cx="${p.x}" cy="${p.y}" r="10" fill="#060a11" stroke="#38bdf8" stroke-width="2.2"/><circle cx="${p.x}" cy="${p.y}" r="4" fill="#38bdf8"/>` +
+          `<rect x="${p.x - 22}" y="${p.y - 29}" width="44" height="16" rx="4" fill="#060a11" stroke="#1e293b"/>` +
+          `<text x="${p.x}" y="${p.y - 18}" fill="#7dd3fc" font-size="10" font-weight="bold" font-family="JetBrains Mono" text-anchor="middle">${id}</text>`; }).join('');
+      return `<div class="cell"><h3>${lab.id} — ${lab.title}</h3><svg viewBox="0 0 820 390">${lab.renderSvg(inp)}${probes}</svg></div>`;
+    }).join('');
+  </script>
+</body>
+</html>
