@@ -11,7 +11,6 @@
   // =========================================================================
   const state = {
     track: 'analog',
-    categoryFilter: 'All',
     labIndex: 0,
     activeProbeId: 'TP1',
     selectedComponentId: '',
@@ -25,16 +24,35 @@
     digitalInputs: {},
     drillLab: null,
     syllabusNotes: '',
-    ttsEnabled: true,
+    ttsEnabled: false,
     chatHistory: [],
-    geminiEnabled: false
+    geminiEnabled: false,
+    pickerTrack: 'analog',
+    labSearch: '',
+    visitedProbes: new Set(),
+    meterTab: 'dmm'
   };
 
   const el = {
     trackSelector: document.getElementById('track-selector'),
-    categoryFilters: document.getElementById('category-filters'),
     levelTabs: document.getElementById('level-tabs'),
-    trackInfoPill: document.getElementById('track-info-pill'),
+    labPicker: document.getElementById('lab-picker'),
+    openLabPicker: document.getElementById('open-lab-picker'),
+    pickerCurrent: document.getElementById('picker-current'),
+    labSearch: document.getElementById('lab-search'),
+    prevLabBtn: document.getElementById('prev-lab-btn'),
+    nextLabNavBtn: document.getElementById('next-lab-nav-btn'),
+    refVdc: document.getElementById('ref-vdc'),
+    probeVerdict: document.getElementById('probe-verdict'),
+    meterDmm: document.getElementById('meter-dmm'),
+    meterScope: document.getElementById('meter-scope'),
+    tutorFab: document.getElementById('tutor-fab'),
+    tutorPanel: document.getElementById('tutor-panel'),
+    tutorModel: document.getElementById('tutor-model'),
+    tutorCloseBtn: document.getElementById('tutor-close-btn'),
+    tutorExpandBtn: document.getElementById('tutor-expand-btn'),
+    tutorMoreBtn: document.getElementById('tutor-more-btn'),
+    tutorMenu: document.getElementById('tutor-menu'),
     solvedCount: document.getElementById('solved-count'),
     practiceTotalDisplay: document.getElementById('practice-total-display'),
     streakDisplay: document.getElementById('streak-display'),
@@ -70,8 +88,6 @@
     diagnosisFeedback: document.getElementById('diagnosis-feedback'),
     submitDiagnosisBtn: document.getElementById('submit-diagnosis-btn'),
     nextLevelBtn: document.getElementById('next-level-btn'),
-    aiSyncNode: document.getElementById('ai-sync-node'),
-    aiSyncReading: document.getElementById('ai-sync-reading'),
     aiChatMessages: document.getElementById('ai-chat-messages'),
     aiChatForm: document.getElementById('ai-chat-form'),
     aiChatInput: document.getElementById('ai-chat-input'),
@@ -128,71 +144,85 @@
   // =========================================================================
   // 4. UI RENDERING: TRACKS, CATEGORIES, TABS, SCHEMATIC & INSTRUMENTS
   // =========================================================================
+  const TRACK_NAME = { analog: 'Analog', digital: 'Digital' };
+
+  // ---- Theme (light is the default; dark sets html[data-theme="dark"]) ----
+  const isDark = () => document.documentElement.getAttribute('data-theme') === 'dark';
+  // Schematic palette (kit.js draws in the dark palette) -> light-mode colours.
+  // In light mode the wires are drawn dark slate; the probed test point stays red.
+  const LIGHT_SVG = {
+    '#38bdf8': '#334155', // signal wires
+    '#e2e8f0': '#0F172A', // part names
+    '#94a3b8': '#526073', // values / secondary text
+    '#0c121e': '#FFFFFF', // part bodies
+    '#f59e0b': '#B45309', // part outlines
+    '#fbbf24': '#D97706', // lit lamps / LEDs
+    '#a78bfa': '#6D28D9', // ICs
+    '#ef4444': '#B91C1C', // supply rails
+    '#64748b': '#475569', // ground
+    '#334155': '#94A3B8'  // dim strokes
+  };
+  function themeSvg(svg) {
+    if (isDark()) return svg;
+    return svg.replace(/#[0-9a-fA-F]{6}\b/g, (hex) => LIGHT_SVG[hex.toLowerCase()] || hex);
+  }
+  function setTheme(theme) {
+    if (theme === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+    else document.documentElement.removeAttribute('data-theme');
+    try { localStorage.setItem('deadbread.theme', theme); } catch (_) { /* ignore */ }
+    renderSchematic();
+  }
+
   function renderTrackButtons() {
-    const buttons = el.trackSelector.querySelectorAll('button[data-track]');
-    buttons.forEach((btn) => {
-      const isActive = btn.dataset.track === state.track;
-      btn.className = isActive
-        ? 'px-3.5 py-1.5 rounded-lg text-[11px] font-mono font-bold transition cursor-pointer bg-sky-500/20 text-sky-300 border border-sky-500/45 shadow-sm'
-        : 'px-3.5 py-1.5 rounded-lg text-[11px] font-mono font-bold transition cursor-pointer text-slate-400 hover:text-slate-200 border border-transparent';
-    });
-
-    const count = LAB_DATABASE[state.track].length;
-    el.trackInfoPill.textContent = state.track === 'analog'
-      ? `Analog Electronics (${count} Labs)`
-      : `Digital Electronics (${count} Labs)`;
-  }
-
-  function renderCategoryFilters() {
-    const labs = LAB_DATABASE[state.track];
-    const categories = ['All', ...new Set(labs.map((l) => l.category))];
-    if (!categories.includes(state.categoryFilter)) {
-      state.categoryFilter = 'All';
-    }
-
-    el.categoryFilters.innerHTML = categories.map((cat) => {
-      const active = state.categoryFilter === cat;
-      return `
-        <button type="button" data-cat="${cat}" class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold transition cursor-pointer ${
-          active
-            ? 'bg-sky-500/20 text-sky-300 border border-sky-500/45'
-            : 'bg-bench-900/90 text-slate-400 hover:text-slate-200 border border-slate-800'
-        }">${cat}</button>
-      `;
-    }).join('');
-
-    el.categoryFilters.querySelectorAll('button[data-cat]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        state.categoryFilter = btn.dataset.cat;
-        renderCategoryFilters();
-        renderLevelTabs();
-      });
+    el.trackSelector.querySelectorAll('button[data-track]').forEach((btn) => {
+      const t = btn.dataset.track;
+      btn.classList.toggle('is-active', t === state.pickerTrack);
+      btn.textContent = `${TRACK_NAME[t]} (${LAB_DATABASE[t].length})`;
     });
   }
 
+  // Lab picker: labs of the browsed subject, grouped by topic, filtered by the search box.
   function renderLevelTabs() {
-    const labs = LAB_DATABASE[state.track];
-    el.levelTabs.innerHTML = labs.map((lab, idx) => {
-      if (state.categoryFilter !== 'All' && lab.category !== state.categoryFilter) {
-        return '';
-      }
-      const isCurrent = !state.drillLab && idx === state.labIndex;
-      const isSolved = state.solvedIds.has(lab.id);
+    renderTrackButtons();
+    const labs = LAB_DATABASE[state.pickerTrack];
+    const q = state.labSearch.trim().toLowerCase();
+    const groups = [];
+    labs.forEach((lab, idx) => {
+      const hay = `${lab.title} ${lab.shortName} ${lab.category}`.toLowerCase();
+      if (q && !hay.includes(q)) return;
+      let g = groups.find((x) => x.category === lab.category);
+      if (!g) { g = { category: lab.category, items: [] }; groups.push(g); }
+      g.items.push({ lab, idx });
+    });
+
+    if (!groups.length) {
+      el.levelTabs.innerHTML = `<p class="text-sm text-muted">No labs match "${escapeHtml(state.labSearch)}".</p>`;
+      return;
+    }
+    el.levelTabs.innerHTML = groups.map((g) => {
+      const solved = g.items.filter((it) => state.solvedIds.has(it.lab.id)).length;
       return `
-        <button type="button" data-idx="${idx}" class="px-3 py-1.5 rounded-xl text-xs font-mono font-semibold whitespace-nowrap transition flex items-center gap-1.5 cursor-pointer border ${
-          isCurrent
-            ? 'bg-sky-500/20 text-sky-200 border-sky-400/50 shadow-sm'
-            : 'bg-bench-900/90 text-slate-400 hover:text-slate-200 border-slate-800/90'
-        }">
-          <span>${lab.shortName}</span>
-          ${isSolved ? '<span class="text-emerald-400 font-bold">✓</span>' : ''}
-        </button>
-      `;
+        <div>
+          <h3 class="text-sm font-semibold text-ink mb-2">${escapeHtml(g.category)}
+            <span class="ml-1 text-xs text-muted font-normal">${solved}/${g.items.length} solved</span></h3>
+          <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
+            ${g.items.map(({ lab, idx }) => {
+              const isCurrent = !state.drillLab && state.track === state.pickerTrack && idx === state.labIndex;
+              const isSolved = state.solvedIds.has(lab.id);
+              return `<button type="button" data-idx="${idx}" class="lab-card${isCurrent ? ' is-current' : ''}${isSolved ? ' is-solved' : ''}">
+                <span class="lab-num">${isSolved ? '✓' : idx + 1}</span>
+                <span class="min-w-0 truncate">${escapeHtml(lab.title)}</span>
+              </button>`;
+            }).join('')}
+          </div>
+        </div>`;
     }).join('');
 
     el.levelTabs.querySelectorAll('button[data-idx]').forEach((btn) => {
       btn.addEventListener('click', () => {
         state.drillLab = null;
+        state.track = state.pickerTrack;
+        closeModals();
         loadLab(parseInt(btn.dataset.idx, 10));
       });
     });
@@ -208,13 +238,7 @@
     el.digitalSwitchButtons.innerHTML = lab.inputs.map((inp) => {
       const val = state.digitalInputs[inp.id] ?? inp.state;
       return `
-        <button type="button" data-sw="${inp.id}" class="px-3 py-1 rounded-lg font-mono text-xs font-bold transition cursor-pointer border ${
-          val
-            ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50 shadow-sm'
-            : 'bg-bench-950 text-slate-300 border-slate-700 hover:border-slate-500'
-        }">
-          ${inp.label}: <span class="${val ? 'text-emerald-300' : 'text-sky-400'}">${val}</span>
-        </button>
+        <button type="button" data-sw="${inp.id}" class="sw-btn${val ? ' is-on' : ''}">${inp.label} <span class="sw-val">${val}</span></button>
       `;
     }).join('');
 
@@ -235,17 +259,21 @@
     const lab = getCurrentLab();
     const probes = getCurrentProbes(lab);
 
-    const baseSvg = lab.renderSvg(state.digitalInputs);
+    const baseSvg = themeSvg(lab.renderSvg(state.digitalInputs));
+    const light = !isDark();
+    const RED = light ? '#B91C1C' : '#EF4444';
+    const CYAN = light ? '#0369A1' : '#38BDF8';
+    const PAD = light ? '#FFFFFF' : '#060A11';
 
     const probesSvg = probes.map((p) => {
       const isActive = p.id === state.activeProbeId;
       return `
         <g class="probe-node" data-probe="${p.id}">
-          ${isActive ? `<circle cx="${p.x}" cy="${p.y}" r="14" fill="none" stroke="#ef4444" stroke-width="2" class="active-probe-pulse"/>` : ''}
-          <circle class="probe-outer" cx="${p.x}" cy="${p.y}" r="10" fill="#060a11" stroke="${isActive ? '#ef4444' : '#38bdf8'}" stroke-width="2.2"/>
-          <circle cx="${p.x}" cy="${p.y}" r="4" fill="${isActive ? '#ef4444' : '#38bdf8'}"/>
-          <rect x="${p.x - 22}" y="${p.y - 29}" width="44" height="16" rx="4" fill="#060a11" fill-opacity="0.9" stroke="${isActive ? '#ef4444' : '#1e293b'}" stroke-width="1"/>
-          <text x="${p.x}" y="${p.y - 18}" fill="${isActive ? '#fca5a5' : '#7dd3fc'}" font-size="10" font-weight="bold" font-family="JetBrains Mono" text-anchor="middle">${p.id}</text>
+          ${isActive ? `<circle cx="${p.x}" cy="${p.y}" r="14" fill="none" stroke="${RED}" stroke-width="2" class="active-probe-pulse"/>` : ''}
+          <circle class="probe-outer" cx="${p.x}" cy="${p.y}" r="10" fill="${PAD}" stroke="${isActive ? RED : CYAN}" stroke-width="2.2"/>
+          <circle cx="${p.x}" cy="${p.y}" r="4" fill="${isActive ? RED : CYAN}"/>
+          <rect x="${p.x - 22}" y="${p.y - 29}" width="44" height="16" rx="4" fill="${PAD}" fill-opacity="0.95" stroke="${isActive ? RED : (light ? '#D8DEE8' : '#243044')}" stroke-width="1"/>
+          <text x="${p.x}" y="${p.y - 18}" fill="${isActive ? RED : CYAN}" font-size="10" font-weight="bold" font-family="JetBrains Mono" text-anchor="middle">${p.id}</text>
         </g>
       `;
     }).join('');
@@ -272,12 +300,14 @@
 
     el.probeButtons.innerHTML = probes.map((p) => {
       const isActive = p.id === state.activeProbeId;
+      let mark = '';
+      if (state.visitedProbes.has(p.id)) {
+        mark = probeMatches(p)
+          ? '<span class="tp-ok">✓</span>'
+          : '<span class="tp-bad">✗</span>';
+      }
       return `
-        <button type="button" data-probe-btn="${p.id}" class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold transition cursor-pointer border ${
-          isActive
-            ? 'bg-red-500/20 text-red-300 border-red-400/60 shadow-sm'
-            : 'bg-bench-950 text-slate-300 border-slate-800 hover:border-sky-500/40'
-        }">${p.id}</button>
+        <button type="button" data-probe-btn="${p.id}" title="${escapeHtml(p.label || p.id)}" class="tp-btn${isActive ? ' is-active' : ''}">${p.id}${mark}</button>
       `;
     }).join('');
 
@@ -286,8 +316,13 @@
     });
   }
 
+  function probeMatches(p) {
+    return p.vdc === p.healthyVdc && p.vpp === p.healthyVpp && p.freq === p.healthyFreq;
+  }
+
   function selectProbe(probeId) {
     state.activeProbeId = probeId;
+    state.visitedProbes.add(probeId);
     renderSchematic();
     updateInstruments();
   }
@@ -297,18 +332,23 @@
     if (!probe) return;
 
     el.activeProbeLabel.textContent = probe.label || probe.id;
-    el.dmmNodeDesc.textContent = `Node: ${probe.id}`;
+    el.dmmNodeDesc.textContent = probe.id;
     el.dmmVdc.textContent = probe.vdc;
     el.dmmVpp.textContent = probe.vpp;
     el.dmmFreq.textContent = probe.freq;
 
-    const healthyStr = probe.healthyAC
-      ? `${probe.healthyVdc} DC | ${probe.healthyVpp} p-p`
-      : `${probe.healthyVdc} (${probe.healthyFreq})`;
-    el.beginnerRefValue.textContent = healthyStr;
+    el.refVdc.textContent = probe.healthyVdc;
+    el.beginnerRefValue.textContent = probe.healthyAC
+      ? `${probe.healthyVpp} p-p · ${probe.healthyFreq}`
+      : `0.00 V p-p · ${probe.healthyFreq}`;
 
-    el.aiSyncNode.textContent = probe.id;
-    el.aiSyncReading.textContent = `${probe.vdc} | ${probe.vpp} | ${probe.freq}`;
+    const ok = probeMatches(probe);
+    el.probeVerdict.className = `mt-3 px-3.5 py-2.5 rounded-xl text-sm border ${ok
+      ? 'bg-success-soft border-success-line text-ink'
+      : 'bg-sym-bg border-sym-line text-ink'}`;
+    el.probeVerdict.innerHTML = ok
+      ? `<strong class="text-success">✓ ${probe.id} matches the healthy circuit.</strong> The fault isn't showing up here. Try another test point.`
+      : `<strong class="text-danger">✗ ${probe.id} is different from the healthy circuit.</strong> The fault affects this point. Look at the parts connected to it.`;
   }
 
   function updateHeaderStats() {
@@ -323,7 +363,7 @@
   // 5. LIVE DIGITAL STORAGE OSCILLOSCOPE (DSO-200)
   // =========================================================================
   const SCOPE_COL = {
-    live: '#34d399', vi: '#a78bfa', ref: '#fbbf24', peak: '#f87171',
+    live: '#34d399', vi: '#a78bfa', ref: '#fb923c', peak: '#f87171', reading: '#FACC15',
     grid: 'rgba(51, 65, 85, 0.45)', axis: 'rgba(148, 163, 184, 0.55)', text: '#94a3b8'
   };
   let scopeSignature = '';
@@ -444,8 +484,8 @@
     const X = (tSec) => L + (tSec / tSpan) * pw;
     const Y = (v) => T + ((yMax - v) / (yMax - yMin)) * ph;
 
-    ctx.fillStyle = 'rgba(2, 6, 23, 0.55)';
-    ctx.fillRect(L, T, pw, ph);
+    ctx.fillStyle = '#05080D';
+    ctx.fillRect(0, 0, W, H);
 
     ctx.font = '11px ui-sans-serif, system-ui, sans-serif';
     ctx.lineWidth = 1;
@@ -519,10 +559,10 @@
     }
     const tag = probe.id;
     if (live.ac) {
-      drawPill(ctx, `${tag} max ${scopeV(live.max)}`, L + 10, Y(live.max), SCOPE_COL.live, true);
-      drawPill(ctx, `${tag} min ${scopeV(live.min)}`, L + 10, Y(live.min), SCOPE_COL.live, false);
+      drawPill(ctx, `${tag} max ${scopeV(live.max)}`, L + 10, Y(live.max), SCOPE_COL.reading, true);
+      drawPill(ctx, `${tag} min ${scopeV(live.min)}`, L + 10, Y(live.min), SCOPE_COL.reading, false);
     } else {
-      drawPill(ctx, `${tag} DC ${scopeV(live.mean)}`, L + 10, Y(live.mean), SCOPE_COL.live, live.mean >= (yMax + yMin) / 2 ? false : true);
+      drawPill(ctx, `${tag} DC ${scopeV(live.mean)}`, L + 10, Y(live.mean), SCOPE_COL.reading, live.mean >= (yMax + yMin) / 2 ? false : true);
     }
 
     // legend
@@ -582,8 +622,13 @@
 
     const probes = getCurrentProbes(lab);
     state.activeProbeId = probes[0] ? probes[0].id : 'TP1';
+    state.visitedProbes = new Set([state.activeProbeId]);
+    state.pickerTrack = state.track;
 
-    el.levelBadge.textContent = lab.code;
+    el.levelBadge.textContent = state.drillLab
+      ? `${TRACK_NAME[state.track]} › ${lab.category}`
+      : `${TRACK_NAME[state.track]} › ${lab.category} · Lab ${state.labIndex + 1} of ${labs.length}`;
+    el.pickerCurrent.textContent = lab.title;
     el.circuitTitle.textContent = lab.title;
     el.expectedSpec.textContent = lab.expectedSpec;
     el.circuitSymptom.textContent = lab.symptom;
@@ -600,11 +645,9 @@
       el.levelStatusBadge.classList.add('hidden');
     }
 
-    el.selectComponent.innerHTML = `<option value="">-- Select component --</option>` +
+    el.selectComponent.innerHTML = `<option value="">Choose a part…</option>` +
       lab.components.map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join('');
 
-    renderTrackButtons();
-    renderCategoryFilters();
     renderLevelTabs();
     renderDigitalControls(lab);
     renderSchematic();
@@ -620,12 +663,12 @@
     const variant = baseLab.drillVariants[Math.floor(Math.random() * baseLab.drillVariants.length)];
 
     state.track = LAB_DATABASE.analog.some((l) => l.id === baseLab.id) ? 'analog' : 'digital';
-    state.categoryFilter = 'All';
 
     const v = variant.lab;
     state.drillLab = {
       ...v,
       id: `${baseLab.id}_drill_${Date.now()}`,
+      category: baseLab.category,
       code: `DRILL // ${baseLab.category.toUpperCase()}`,
       title: `${baseLab.title} (Fault Variant)`
     };
@@ -639,8 +682,8 @@
     const chosenFault = el.selectFaultType.value;
 
     if (!chosenComp || !chosenFault) {
-      el.diagnosisFeedback.className = 'mt-3 p-3 rounded-xl border border-amber-500/40 bg-amber-950/35 text-xs text-amber-200 leading-relaxed';
-      el.diagnosisFeedback.innerHTML = '<strong>Incomplete Diagnosis:</strong> Select both a suspect component (or click it on the schematic) and a fault mode.';
+      el.diagnosisFeedback.className = 'mt-4 p-3.5 rounded-xl border border-line bg-raised text-sm text-ink leading-relaxed';
+      el.diagnosisFeedback.innerHTML = '<strong>Almost there:</strong> choose both the faulty part and what\'s wrong with it.';
       el.diagnosisFeedback.classList.remove('hidden');
       return;
     }
@@ -663,9 +706,9 @@
       }
       el.nextLevelBtn.classList.remove('hidden');
 
-      el.diagnosisFeedback.className = 'mt-3 p-3 rounded-xl border border-emerald-500/45 bg-emerald-950/40 text-xs text-emerald-100 leading-relaxed';
+      el.diagnosisFeedback.className = 'mt-4 p-3.5 rounded-xl border border-success-line bg-success-soft text-sm text-ink leading-relaxed';
       el.diagnosisFeedback.innerHTML = `
-        <div class="font-bold text-emerald-300 mb-1">✓ Fault Confirmed: ${lab.faultComponent} (${lab.faultType.toUpperCase()})</div>
+        <div class="font-bold text-success mb-1">✓ Fault Confirmed: ${lab.faultComponent} is ${lab.faultType}</div>
         <p>${lab.faultExplanation}</p>
       `;
       el.diagnosisFeedback.classList.remove('hidden');
@@ -676,16 +719,16 @@
 
       let mismatchHint = '';
       if (chosenComp === lab.faultComponent) {
-        mismatchHint = `You pinpointed the right component (<strong>${chosenComp}</strong>), but check whether the node voltages indicate an <em>open</em>, <em>short</em>, <em>reversed</em>, <em>floating</em>, or <em>drifted</em> failure.`;
+        mismatchHint = `Right part (<strong>${chosenComp}</strong>), wrong fault type. Think about what the readings say: is current blocked (open), bypassed (short), backwards (reversed), or just the wrong size (drifted)?`;
       } else if (chosenFault === lab.faultType) {
-        mismatchHint = `The fault mode (<strong>${chosenFault}</strong>) is on the right track, but trace the node voltages across <strong>${chosenComp}</strong> vs neighboring parts.`;
+        mismatchHint = `The fault type (<strong>${chosenFault}</strong>) is right, but it's a different part. Compare the test points on each side of <strong>${chosenComp}</strong>.`;
       } else {
-        mismatchHint = `Compare your live DMM reading at <strong>${state.activeProbeId}</strong> against the <em>Healthy Expected</em> reference to see where the signal breaks down.`;
+        mismatchHint = `Neither is right yet. Probe each test point and find the first one marked ✗: the fault is in the parts around it.`;
       }
 
-      el.diagnosisFeedback.className = 'mt-3 p-3 rounded-xl border border-rose-500/45 bg-rose-950/40 text-xs text-rose-100 leading-relaxed';
+      el.diagnosisFeedback.className = 'mt-4 p-3.5 rounded-xl border border-sym-line bg-sym-bg text-sm text-ink leading-relaxed';
       el.diagnosisFeedback.innerHTML = `
-        <div class="font-bold text-rose-300 mb-1">✕ Mismatch Detected</div>
+        <div class="font-bold text-danger mb-1">✗ Not quite</div>
         <p>${mismatchHint}</p>
       `;
       el.diagnosisFeedback.classList.remove('hidden');
@@ -700,8 +743,8 @@
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
-      .replace(/\*\*(.+?)\*\*/g, '<strong class="text-white font-semibold">$1</strong>')
-      .replace(/`(.+?)`/g, '<code class="px-1.5 py-0.5 rounded bg-slate-950 border border-slate-800 font-mono text-[11px] text-sky-300">$1</code>')
+      .replace(/\*\*(.+?)\*\*/g, '<strong class="font-semibold">$1</strong>')
+      .replace(/`(.+?)`/g, '<code>$1</code>')
       .replace(/\n/g, '<br/>');
   }
 
@@ -730,8 +773,8 @@
 
     const bubble = document.createElement('div');
     bubble.className = role === 'user'
-      ? 'max-w-[86%] rounded-2xl rounded-br-sm px-3.5 py-2.5 bg-sky-500/20 border border-sky-400/35 text-slate-100'
-      : 'max-w-[92%] rounded-2xl rounded-bl-sm px-3.5 py-2.5 bg-bench-950/95 border border-slate-800 text-slate-200';
+      ? 'bubble-user'
+      : 'bubble-ai';
 
     bubble.innerHTML = formatMarkdownLite(text);
     wrapper.appendChild(bubble);
@@ -749,7 +792,7 @@
     state.chatHistory = [];
     appendChatMessage(
       'ai',
-      `Welcome to **${lab.title}**. Click any test point (\`TP1\`, \`TP2\`, etc.) to measure live voltages, or ask me for guidance—or request the direct answer anytime.`
+      `Hi! I'm your lab tutor for **${lab.title}**. I can see your circuit and readings. Ask me how the circuit works, what a reading means, or where to probe next. I won't give away the answer unless you ask for it.`
     );
   }
 
@@ -791,12 +834,37 @@
   // =========================================================================
   el.trackSelector.querySelectorAll('button[data-track]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      state.track = btn.dataset.track;
-      state.categoryFilter = 'All';
-      state.drillLab = null;
-      loadLab(0);
+      state.pickerTrack = btn.dataset.track;
+      renderLevelTabs();
     });
   });
+
+  el.labSearch.addEventListener('input', (e) => {
+    state.labSearch = e.target.value;
+    renderLevelTabs();
+  });
+
+  el.openLabPicker.addEventListener('click', () => {
+    state.pickerTrack = state.track;
+    renderLevelTabs();
+    openModal(el.labPicker);
+    setTimeout(() => el.labSearch.focus(), 30);
+  });
+
+  document.getElementById('theme-toggle').addEventListener('click', () => setTheme(isDark() ? 'light' : 'dark'));
+
+  el.prevLabBtn.addEventListener('click', () => { state.drillLab = null; loadLab(state.labIndex - 1); });
+  el.nextLabNavBtn.addEventListener('click', () => { state.drillLab = null; loadLab(state.labIndex + 1); });
+
+  // Multimeter / oscilloscope tabs
+  function setMeterTab(tab) {
+    state.meterTab = tab;
+    document.querySelectorAll('[data-meter-tab]').forEach((b) => b.classList.toggle('is-active', b.dataset.meterTab === tab));
+    el.meterDmm.classList.toggle('hidden', tab !== 'dmm');
+    el.meterScope.classList.toggle('hidden', tab !== 'scope');
+  }
+  document.querySelectorAll('[data-meter-tab]').forEach((b) => b.addEventListener('click', () => setMeterTab(b.dataset.meterTab)));
+  setMeterTab('dmm');
 
   el.toggleRefWave.addEventListener('change', (e) => {
     state.showReferenceWave = e.target.checked;
@@ -820,7 +888,7 @@
     el.hintCounter.textContent = `${state.hintsRevealed}/${lab.hints.length}`;
     el.hintBox.innerHTML = lab.hints
       .slice(0, state.hintsRevealed)
-      .map((h, i) => `<div class="${i > 0 ? 'mt-1.5 pt-1.5 border-t border-amber-500/20' : ''}"><strong>Hint ${i + 1}:</strong> ${h}</div>`)
+      .map((h, i) => `<div class="${i > 0 ? 'mt-2 pt-2 border-t border-line' : ''}"><strong>Hint ${i + 1}:</strong> ${h}</div>`)
       .join('');
     el.hintBox.classList.remove('hidden');
   });
@@ -839,6 +907,33 @@
 
   el.resetLevelBtn.addEventListener('click', () => {
     loadLab(state.labIndex);
+  });
+
+  // Floating AI Lab Tutor
+  function setTutorOpen(open) {
+    el.tutorPanel.classList.toggle('hidden', !open);
+    el.tutorPanel.classList.toggle('flex', open);
+    el.tutorFab.setAttribute('aria-expanded', String(open));
+    if (open) setTimeout(() => el.aiChatInput.focus(), 30);
+  }
+  el.tutorFab.addEventListener('click', () => setTutorOpen(el.tutorPanel.classList.contains('hidden')));
+  el.tutorCloseBtn.addEventListener('click', () => setTutorOpen(false));
+  el.tutorExpandBtn.addEventListener('click', () => el.tutorPanel.classList.toggle('tutor-expanded'));
+  el.tutorMoreBtn.addEventListener('click', () => {
+    const show = el.tutorMenu.classList.contains('hidden');
+    el.tutorMenu.classList.toggle('hidden', !show);
+    el.tutorMenu.classList.toggle('flex', show);
+    el.tutorMoreBtn.setAttribute('aria-expanded', String(show));
+  });
+  el.aiChatInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      el.aiChatForm.requestSubmit();
+    }
+  });
+  el.aiChatInput.addEventListener('input', () => {
+    el.aiChatInput.style.height = 'auto';
+    el.aiChatInput.style.height = `${Math.min(el.aiChatInput.scrollHeight, 128)}px`;
   });
 
   // AI Chat & Quick Prompts (Gemini via the server's /api/mentor, offline rules as fallback)
@@ -863,8 +958,8 @@
   function showTyping() {
     const wrapper = document.createElement('div');
     wrapper.className = 'flex justify-start';
-    wrapper.innerHTML = '<div class="rounded-2xl rounded-bl-sm px-3.5 py-3 bg-bench-950/95 border border-slate-800 flex gap-1">' +
-      '<span class="typing-dot w-1.5 h-1.5 rounded-full bg-sky-400"></span><span class="typing-dot w-1.5 h-1.5 rounded-full bg-sky-400"></span><span class="typing-dot w-1.5 h-1.5 rounded-full bg-sky-400"></span></div>';
+    wrapper.innerHTML = '<div class="bubble-ai flex gap-1 !py-3">' +
+      '<span class="typing-dot w-1.5 h-1.5 rounded-full"></span><span class="typing-dot w-1.5 h-1.5 rounded-full"></span><span class="typing-dot w-1.5 h-1.5 rounded-full"></span></div>';
     el.aiChatMessages.appendChild(wrapper);
     el.aiChatMessages.scrollTop = el.aiChatMessages.scrollHeight;
     return wrapper;
@@ -905,13 +1000,17 @@
     appendChatMessage('ai', reply, true);
   }
 
-  fetch('/api/mentor/status').then((r) => r.json()).then((s) => { state.geminiEnabled = !!s.enabled; }).catch(() => {});
+  fetch('/api/mentor/status').then((r) => r.json()).then((s) => {
+    state.geminiEnabled = !!s.enabled;
+    el.tutorModel.textContent = s.enabled ? `Gemini (${s.model}) · sees your live circuit` : 'Offline helper · sees your live circuit';
+  }).catch(() => {});
 
   el.aiChatForm.addEventListener('submit', (e) => {
     e.preventDefault();
     const msg = el.aiChatInput.value.trim();
     if (!msg) return;
     el.aiChatInput.value = '';
+    el.aiChatInput.style.height = 'auto';
     askMentor(msg);
   });
 
@@ -926,7 +1025,7 @@
     state.ttsEnabled = !state.ttsEnabled;
     el.ttsIconOn.classList.toggle('hidden', !state.ttsEnabled);
     el.ttsIconOff.classList.toggle('hidden', state.ttsEnabled);
-    el.ttsLabel.textContent = state.ttsEnabled ? 'Voice On' : 'Voice Off';
+    el.ttsLabel.textContent = `Read replies aloud: ${state.ttsEnabled ? 'on' : 'off'}`;
     if (!state.ttsEnabled && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
@@ -947,7 +1046,7 @@
     recognition.interimResults = true;
 
     recognition.onstart = () => {
-      el.micBtn.classList.add('mic-listening', 'bg-rose-500/25', 'border-rose-400');
+      el.micBtn.classList.add('mic-listening');
       el.voiceStatusBar.classList.remove('hidden');
     };
 
@@ -959,12 +1058,12 @@
       el.voiceInterimText.textContent = transcript || 'Listening...';
       if (event.results[event.results.length - 1].isFinal && transcript.trim()) {
         el.aiChatInput.value = transcript.trim();
-        el.aiChatForm.dispatchEvent(new Event('submit'));
+        el.aiChatForm.requestSubmit();
       }
     };
 
     recognition.onend = recognition.onerror = () => {
-      el.micBtn.classList.remove('mic-listening', 'bg-rose-500/25', 'border-rose-400');
+      el.micBtn.classList.remove('mic-listening');
       el.voiceStatusBar.classList.add('hidden');
     };
 
@@ -982,24 +1081,24 @@
     el.micBtn.classList.add('opacity-50');
   }
 
-  // Modals
-  el.syllabusModalBtn.addEventListener('click', () => {
-    el.syllabusModal.classList.remove('hidden');
-    el.syllabusModal.classList.add('flex');
-  });
-
-  el.guideModalBtn.addEventListener('click', () => {
-    el.guideModal.classList.remove('hidden');
-    el.guideModal.classList.add('flex');
-  });
-
-  document.querySelectorAll('.close-modal').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      el.syllabusModal.classList.add('hidden');
-      el.syllabusModal.classList.remove('flex');
-      el.guideModal.classList.add('hidden');
-      el.guideModal.classList.remove('flex');
-    });
+  // Modals (lab picker, how it works, course notes)
+  const MODALS = [el.labPicker, el.guideModal, el.syllabusModal];
+  function openModal(m) {
+    MODALS.forEach((x) => { x.classList.add('hidden'); x.classList.remove('flex'); });
+    m.classList.remove('hidden');
+    m.classList.add('flex');
+  }
+  function closeModals() {
+    MODALS.forEach((x) => { x.classList.add('hidden'); x.classList.remove('flex'); });
+  }
+  el.syllabusModalBtn.addEventListener('click', () => openModal(el.syllabusModal));
+  el.guideModalBtn.addEventListener('click', () => openModal(el.guideModal));
+  document.querySelectorAll('.close-modal').forEach((btn) => btn.addEventListener('click', closeModals));
+  MODALS.forEach((m) => m.addEventListener('click', (e) => { if (e.target === m) closeModals(); }));
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (MODALS.some((m) => !m.classList.contains('hidden'))) closeModals();
+    else setTutorOpen(false);
   });
 
   el.saveSyllabusBtn.addEventListener('click', () => {
@@ -1016,6 +1115,7 @@
   // Keyboard Shortcuts (1-4 Probes, H Hint, R Random Drill)
   document.addEventListener('keydown', (e) => {
     if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+    if (MODALS.some((m) => !m.classList.contains('hidden'))) return;
     const key = e.key.toLowerCase();
     if (['1', '2', '3', '4'].includes(key)) {
       const probes = getCurrentProbes(getCurrentLab());
@@ -1032,5 +1132,12 @@
   window.addEventListener('load', () => {
     loadLab(0);
     requestAnimationFrame(drawOscilloscope);
+    // Show "How it works" on a student's first visit only.
+    try {
+      if (!localStorage.getItem('deadbread.seenIntro')) {
+        localStorage.setItem('deadbread.seenIntro', '1');
+        if (window.top === window) openModal(el.guideModal);
+      }
+    } catch (_) { /* storage blocked: skip the intro */ }
   });
 })();

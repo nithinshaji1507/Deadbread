@@ -3,7 +3,7 @@
      Serve the project root over HTTP and screenshot with headless Edge. -->
 <html><head><meta charset="utf-8"><style>body{margin:0;background:#020617}</style></head>
 <body>
-  <iframe id="app" src="/templates/index.html" style="width:1500px;height:900px;border:0"></iframe>
+  <iframe id="app" src="/templates/index.html" style="width:100vw;height:100vh;border:0"></iframe>
   <script>
     const q = new URLSearchParams(location.search);
     const frame = document.getElementById('app');
@@ -13,10 +13,14 @@
       d.querySelector(`#level-tabs button[data-idx="${q.get('idx') || 0}"]`).click();
       const probe = q.get('probe');
       if (probe) [...d.querySelectorAll('#probe-buttons button')].find((b) => b.dataset.probeBtn === probe)?.click();
-      if (q.get('ref')) d.getElementById('toggle-ref-wave').click();
-      const sec = d.getElementById('scope-canvas').closest('section');
-      sec.scrollIntoView();
-      frame.contentWindow.scrollBy(0, -10);
+      if (q.get('ref')) { d.querySelector('[data-meter-tab="scope"]')?.click(); d.getElementById('toggle-ref-wave').click(); }
+      if (q.get('tab')) d.querySelector(`[data-meter-tab="${q.get('tab')}"]`)?.click();
+      if (q.get('open') === 'tutor') d.getElementById('tutor-fab').click();
+      if (q.get('open') === 'picker') d.getElementById('open-lab-picker').click();
+      if (q.get('view') !== 'top') {
+        d.getElementById('scope-canvas').closest('section').scrollIntoView();
+        frame.contentWindow.scrollBy(0, -80);
+      }
     }, 1200));
   </script>
 </body></html>

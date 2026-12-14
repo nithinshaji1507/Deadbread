@@ -1,126 +1,387 @@
+/* ===================================================================
+   DeadBread theme
+   Light values live in :root, dark values in html[data-theme="dark"].
+   Tailwind maps its colour names (bg-card, text-ink, ...) to these.
+   =================================================================== */
+:root {
+  --page: #F5F7FA;
+  --card: #FFFFFF;
+  --raised: #EEF2F7;
+  --border: #D8DEE8;
+  --text: #0F172A;
+  --muted: #526073;
+  --brand: #C2410C;
+  --primary: #0369A1;
+  --on-primary: #FFFFFF;
+  --primary-soft: #E0F2FE;
+  --success: #15803D;
+  --on-success: #FFFFFF;
+  --success-soft: #F0FDF4;
+  --success-line: #BBF7D0;
+  --danger: #B91C1C;
+  --sym-bg: #FEF2F2;
+  --sym-line: #FECACA;
+  --suspect: #92400E;
+  --suspect-bg: #FEF3C7;
+  --mentor: #0F766E;
+  --on-mentor: #FFFFFF;
+  --mentor-soft: #F0FDFA;
+  --tp-red: #B91C1C;
+  --tp-cyan: #0369A1;
+  --screen: #05080D;
+  --reading: #FACC15;
+  --grid-dot: rgba(51, 65, 85, 0.18);
+  --grid-line: rgba(51, 65, 85, 0.07);
+  --schematic-bg: #FBFCFE;
+  --panel-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --scroll-thumb: #C3CCDA;
+  color-scheme: light;
+}
+
+html[data-theme="dark"] {
+  --page: #0B1120;
+  --card: #111827;
+  --raised: #1A2333;
+  --border: #243044;
+  --text: #E5E7EB;
+  --muted: #94A3B8;
+  --brand: #F97316;
+  --primary: #38BDF8;
+  --on-primary: #0B1120;
+  --primary-soft: #0C2A3A;
+  --success: #22C55E;
+  --on-success: #0B1120;
+  --success-soft: #0D2418;
+  --success-line: #166534;
+  --danger: #F87171;
+  --sym-bg: #2A1216;
+  --sym-line: #7F1D1D;
+  --suspect: #FACC15;
+  --suspect-bg: #2A2410;
+  --mentor: #2DD4BF;
+  --on-mentor: #0B1120;
+  --mentor-soft: #0F2E2B;
+  --tp-red: #EF4444;
+  --tp-cyan: #38BDF8;
+  --grid-dot: rgba(56, 189, 248, 0.14);
+  --grid-line: rgba(148, 163, 184, 0.06);
+  --schematic-bg: #080D18;
+  --panel-shadow: 0 10px 28px -12px rgba(0, 0, 0, 0.7);
+  --scroll-thumb: #243044;
+  color-scheme: dark;
+}
+
 body {
-  background-color: #05080f;
-  background-image: radial-gradient(circle at 50% 0%, rgba(14, 165, 233, 0.06), transparent 55%);
-  color: #e2e8f0;
+  background: var(--page);
+  color: var(--text);
   font-family: 'Inter', sans-serif;
 }
 
-/* Hardware Instrument Panel Elevation */
-.hw-panel {
-  background: linear-gradient(180deg, rgba(15, 23, 38, 0.94) 0%, rgba(10, 15, 26, 0.98) 100%);
-  border: 1px solid rgba(51, 65, 85, 0.55);
-  box-shadow: 0 14px 34px -10px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+/* Theme toggle icon: show the moon in light mode, the sun in dark mode */
+.icon-sun { display: none; }
+html[data-theme="dark"] .icon-sun { display: block; }
+html[data-theme="dark"] .icon-moon { display: none; }
+
+/* ---------- Surfaces ---------- */
+.panel {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  box-shadow: var(--panel-shadow);
 }
 
-.hw-subbar {
-  background: linear-gradient(180deg, rgba(21, 31, 49, 0.92) 0%, rgba(15, 23, 38, 0.95) 100%);
-  border-bottom: 1px solid rgba(51, 65, 85, 0.55);
+/* Instrument screens (DMM + scope) stay dark in both themes */
+.screen {
+  background: var(--screen);
+  border: 1px solid #1E293B;
 }
 
-/* Recessed Instrument LCD / OLED Screen */
-.lcd-bezel {
-  background: radial-gradient(circle at 50% 30%, #07101f 0%, #03060c 100%);
-  border: 1px solid rgba(30, 41, 59, 0.95);
-  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.85), 0 1px 0 rgba(255, 255, 255, 0.04);
-}
-
-/* Engineering PCB / Schematic Blueprint Grid + Vignette */
 .schematic-grid {
-  background-color: #040811;
+  background-color: var(--schematic-bg);
   background-image:
-    radial-gradient(rgba(56, 189, 248, 0.16) 1px, transparent 1px),
-    linear-gradient(to right, rgba(30, 41, 59, 0.28) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(30, 41, 59, 0.28) 1px, transparent 1px);
+    radial-gradient(var(--grid-dot) 1px, transparent 1px),
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
   background-size: 20px 20px, 100px 100px, 100px 100px;
   background-position: -1px -1px;
-  box-shadow: inset 0 0 48px rgba(2, 6, 14, 0.92);
 }
 
-/* Interactive Component Hover & Selection */
-.comp-group {
+.modal-backdrop { background: rgba(15, 23, 42, 0.55); backdrop-filter: blur(3px); }
+html[data-theme="dark"] .modal-backdrop { background: rgba(0, 0, 0, 0.7); }
+
+/* ---------- Buttons & fields ---------- */
+.btn-primary,
+.btn-success,
+.btn-outline,
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 12px;
+  font-weight: 600;
+  font-size: 13px;
   cursor: pointer;
-  transition: filter 0.18s ease;
+  transition: background 0.15s, border-color 0.15s, filter 0.15s;
 }
-.comp-group:hover {
-  filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.85));
+.btn-primary { padding: 8px 14px; background: var(--primary); color: var(--on-primary); border: 1px solid var(--primary); }
+.btn-primary:hover { filter: brightness(1.1); }
+.btn-success {
+  justify-content: center;
+  padding: 12px 16px;
+  font-size: 14px;
+  font-weight: 700;
+  background: var(--success);
+  color: var(--on-success);
+  border: 1px solid var(--success);
 }
-.comp-group:hover .comp-hit-box {
-  stroke: rgba(56, 189, 248, 0.55);
-  fill: rgba(56, 189, 248, 0.08);
+.btn-success:hover { filter: brightness(1.08); }
+.btn-outline { padding: 8px 12px; background: transparent; color: var(--text); border: 1px solid var(--border); }
+.btn-outline:hover { background: var(--raised); }
+.btn-ghost { padding: 6px 10px; font-size: 12px; font-weight: 500; color: var(--muted); border: 1px solid var(--border); background: transparent; }
+.btn-ghost:hover { color: var(--text); background: var(--raised); }
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  color: var(--text);
+  border: 1px solid var(--border);
+  background: transparent;
+  cursor: pointer;
+  transition: background 0.15s;
 }
-.comp-selected {
-  filter: drop-shadow(0 0 11px rgba(245, 158, 11, 0.95)) !important;
+.icon-btn:hover { background: var(--card); }
+
+.field {
+  border-radius: 12px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 10px 12px;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.15s;
 }
+.field:focus { border-color: var(--primary); }
+.field::placeholder { color: var(--muted); }
+#tutor-panel .field { background: var(--page); }
+
+input[type="checkbox"] { accent-color: var(--primary); width: 15px; height: 15px; }
+
+.seg-tab {
+  padding: 6px 14px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.seg-tab:hover { color: var(--text); }
+.seg-tab.is-active { background: var(--card); color: var(--text); box-shadow: inset 0 0 0 1px var(--border); }
+
+.step-num {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--on-primary);
+  background: var(--primary);
+}
+
+.kbd {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--raised);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+}
+
+.chip {
+  padding: 5px 10px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mentor);
+  background: transparent;
+  border: 1px solid var(--border);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.chip:hover { background: var(--mentor-soft); }
+.chip-danger { color: var(--danger); }
+.chip-danger:hover { background: var(--sym-bg); }
+
+/* ---------- Test points (buttons, legend, schematic markers) ---------- */
+.text-tp { color: var(--tp-cyan); }
+.legend-tp-red { border-color: var(--tp-red); }
+.legend-tp-cyan { border-color: var(--tp-cyan); }
+
+.tp-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+.tp-btn:hover { border-color: var(--tp-cyan); }
+.tp-btn.is-active { color: var(--tp-red); border-color: var(--tp-red); background: var(--sym-bg); }
+.tp-ok { color: var(--success); }
+.tp-bad { color: var(--danger); }
+
+.sw-btn {
+  padding: 4px 12px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+.sw-btn .sw-val { font-family: 'JetBrains Mono', monospace; font-weight: 700; color: var(--muted); }
+.sw-btn.is-on { border-color: var(--success); background: var(--success-soft); }
+.sw-btn.is-on .sw-val { color: var(--success); }
+
+/* ---------- Lab picker ---------- */
+.lab-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.lab-card:hover { border-color: var(--primary); background: var(--raised); }
+.lab-card.is-current { border-color: var(--primary); background: var(--primary-soft); }
+.lab-card .lab-num {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--muted);
+  background: var(--raised);
+}
+.lab-card.is-solved .lab-num { background: var(--success-soft); color: var(--success); }
+
+/* ---------- Schematic interaction ---------- */
+.comp-group { cursor: pointer; transition: filter 0.18s ease; }
+.comp-group:hover .comp-hit-box { stroke: var(--tp-cyan); fill: var(--primary-soft); fill-opacity: 0.5; }
 .comp-selected .comp-hit-box {
-  stroke: rgba(245, 158, 11, 0.85) !important;
-  fill: rgba(245, 158, 11, 0.12) !important;
+  stroke: var(--suspect) !important;
+  fill: var(--suspect-bg) !important;
+  fill-opacity: 0.8;
   stroke-dasharray: 4 2;
 }
-.comp-selected .comp-label {
-  fill: #fcd34d !important;
-  font-weight: 700;
-}
+.comp-selected .comp-label { fill: var(--suspect) !important; font-weight: 700; }
+.probe-node { cursor: pointer; }
 
-/* Interactive Probe Pad */
-.probe-node {
-  cursor: pointer;
-}
-.probe-node:hover circle.probe-outer {
-  stroke-width: 2.6;
-  filter: drop-shadow(0 0 7px rgba(56, 189, 248, 0.95));
-}
+/* Glows only in dark mode */
+html[data-theme="dark"] .comp-group:hover { filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.8)); }
+html[data-theme="dark"] .comp-selected { filter: drop-shadow(0 0 10px rgba(250, 204, 21, 0.85)) !important; }
+html[data-theme="dark"] .probe-node:hover circle.probe-outer { filter: drop-shadow(0 0 7px rgba(56, 189, 248, 0.95)); }
+.probe-node:hover circle.probe-outer { stroke-width: 2.8; }
 
 @keyframes pulseRing {
   0% { r: 11; opacity: 0.95; }
   80% { r: 23; opacity: 0; }
   100% { r: 23; opacity: 0; }
 }
-.active-probe-pulse {
-  animation: pulseRing 1.6s infinite ease-out;
+.active-probe-pulse { animation: pulseRing 1.6s infinite ease-out; }
+
+/* ---------- Floating AI Lab Tutor ---------- */
+.tutor-panel {
+  right: 20px;
+  bottom: 88px;
+  width: min(420px, calc(100vw - 24px));
+  height: min(620px, calc(100vh - 120px));
+}
+.tutor-panel.tutor-expanded {
+  width: min(760px, calc(100vw - 24px));
+  height: calc(100vh - 120px);
+}
+@media (max-width: 640px) {
+  .tutor-panel { right: 12px; bottom: 80px; }
+}
+.bubble-user {
+  max-width: 86%;
+  border-radius: 16px 16px 4px 16px;
+  padding: 10px 14px;
+  background: var(--mentor-soft);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+.bubble-ai {
+  max-width: 92%;
+  border-radius: 16px 16px 16px 4px;
+  padding: 10px 14px;
+  background: var(--raised);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+.bubble-ai code, .bubble-user code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
 }
 
-/* Voice Listening & Speaking Animations */
+/* ---------- Animations ---------- */
 @keyframes micPulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.65); }
-  50% { box-shadow: 0 0 0 8px rgba(244, 63, 94, 0); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55); }
+  50% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
 }
-.mic-listening {
-  animation: micPulse 1.3s infinite ease-in-out;
-}
+.mic-listening { animation: micPulse 1.3s infinite ease-in-out; border-color: var(--danger) !important; color: var(--danger) !important; }
 
 @keyframes soundWave {
   0%, 100% { height: 4px; }
   50% { height: 14px; }
 }
-.voice-bar {
-  animation: soundWave 0.75s infinite ease-in-out;
-}
+.voice-bar { animation: soundWave 0.75s infinite ease-in-out; }
 .voice-bar:nth-child(2) { animation-delay: 0.15s; }
 .voice-bar:nth-child(3) { animation-delay: 0.3s; }
-.voice-bar:nth-child(4) { animation-delay: 0.45s; }
 
 @keyframes bounceDot {
   0%, 80%, 100% { transform: scale(0.7); opacity: 0.4; }
   40% { transform: scale(1); opacity: 1; }
 }
-.typing-dot {
-  animation: bounceDot 1.2s infinite ease-in-out;
-}
+.typing-dot { animation: bounceDot 1.2s infinite ease-in-out; background: var(--mentor); }
 .typing-dot:nth-child(2) { animation-delay: 0.2s; }
 .typing-dot:nth-child(3) { animation-delay: 0.4s; }
 
-/* Custom Scrollbars */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: #060a11;
-}
-::-webkit-scrollbar-thumb {
-  background: #1e293b;
-  border-radius: 9999px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #334155;
-}
+/* ---------- Scrollbars ---------- */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 9999px; }
