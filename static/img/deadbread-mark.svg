@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="DeadBread logo">
+  <defs>
+    <linearGradient id="db-crust" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fbbf24"/>
+      <stop offset="1" stop-color="#b45309"/>
+    </linearGradient>
+    <linearGradient id="db-trace" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#38bdf8"/>
+      <stop offset="0.55" stop-color="#38bdf8"/>
+      <stop offset="1" stop-color="#f43f5e"/>
+    </linearGradient>
+  </defs>
+  <!-- crust -->
+  <path d="M11 55 V31 C4 29 2.5 20.5 6.5 13.5 C11 6 20.5 3.5 32 4.5 C43.5 3.5 53 6 57.5 13.5 C61.5 20.5 60 29 53 31 V55 Q53 60 48 60 H16 Q11 60 11 55 Z" fill="url(#db-crust)"/>
+  <!-- crumb face = breadboard -->
+  <path d="M15.5 53.5 V27.5 C9.5 26.5 8 20.5 10.5 16 C13.5 10.5 21.5 8 32 9 C42.5 8 50.5 10.5 53.5 16 C56 20.5 54.5 26.5 48.5 27.5 V53.5 Q48.5 56 46 56 H18 Q15.5 56 15.5 53.5 Z" fill="#0c121e"/>
+  <!-- power rails -->
+  <line x1="21" y1="17.5" x2="43" y2="17.5" stroke="#ef4444" stroke-width="1.6" stroke-linecap="round"/>
+  <line x1="21" y1="51.5" x2="43" y2="51.5" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round"/>
+  <!-- X eyes -->
+  <g stroke="#f1f5f9" stroke-width="2.6" stroke-linecap="round">
+    <path d="M21.5 23.5 L27.5 29.5 M27.5 23.5 L21.5 29.5"/>
+    <path d="M36.5 23.5 L42.5 29.5 M42.5 23.5 L36.5 29.5"/>
+  </g>
+  <!-- flatlining scope trace mouth -->
+  <path d="M19 39.5 H22.5 L25 34 L28 44 L30.5 39.5 H45" fill="none" stroke="url(#db-trace)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- breadboard holes -->
+  <g fill="#24324f">
+    <circle cx="21" cy="47" r="1.1"/><circle cx="25.4" cy="47" r="1.1"/><circle cx="29.8" cy="47" r="1.1"/>
+    <circle cx="34.2" cy="47" r="1.1"/><circle cx="38.6" cy="47" r="1.1"/><circle cx="43" cy="47" r="1.1"/>
+  </g>
+</svg>

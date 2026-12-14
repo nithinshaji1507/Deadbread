@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="/static/img/deadbread-mark.svg" />
+  <title>DeadBread — Analog &amp; Circuit Troubleshooting Simulator (Find the Fault)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            bench: {
+              950: '#060a11',
+              900: '#0c121e',
+              850: '#121a2b',
+              800: '#192338',
+              700: '#24324f',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body class="min-h-screen flex flex-col selection:bg-sky-500/30 selection:text-sky-200">
+
+  <!-- Top Navigation & Status Bar -->
+  <header class="border-b border-slate-800/80 bg-bench-900/90 backdrop-blur-xl sticky top-0 z-30 shadow-lg shadow-black/40">
+    <div class="max-w-[1660px] mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand Identity -->
+      <div class="flex items-center gap-3">
+        <img src="/static/img/deadbread-mark.svg" alt="DeadBread logo" class="w-11 h-11 shrink-0 drop-shadow-[0_4px_12px_rgba(245,158,11,0.25)]" />
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">
+              Dead<span class="text-amber-400">Bread</span> <span class="text-slate-600 font-normal">//</span> <span class="text-sky-400">Find the Fault</span>
+            </h1>
+            <span class="hidden md:inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-[10px] font-mono text-emerald-300">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> BENCH LIVE
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400 hidden sm:block">Analog, Passive Filters &amp; Digital Logic Circuit Troubleshooting Simulator</p>
+        </div>
+      </div>
+
+      <!-- Domain Track Switcher -->
+      <div class="flex items-center gap-1 p-1 rounded-xl bg-bench-950/95 border border-slate-800/90 shadow-inner" id="track-selector" role="group" aria-label="ECE Subject Track">
+        <button type="button" data-track="analog" class="px-3.5 py-1.5 rounded-lg text-[11px] font-mono font-bold transition cursor-pointer bg-sky-500/20 text-sky-300 border border-sky-500/45 shadow-sm">
+          Track A: Analog &amp; Filters
+        </button>
+        <button type="button" data-track="digital" class="px-3.5 py-1.5 rounded-lg text-[11px] font-mono font-bold transition cursor-pointer text-slate-400 hover:text-slate-200 border border-transparent">
+          Track B: Digital Logic
+        </button>
+      </div>
+
+      <!-- Telemetry Counters & Action Controls -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-bench-950/80 border border-slate-800/90" title="Curated Labs Solved">
+          <span class="text-[11px] text-slate-400">Labs</span>
+          <span id="solved-count" class="font-mono text-xs font-bold text-emerald-400">0/14</span>
+        </div>
+        <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-bench-950/80 border border-slate-800/90" title="Total Exercises Solved (Curated + Drills)">
+          <span class="text-[11px] text-slate-400">Practice</span>
+          <span id="practice-total-display" class="font-mono text-xs font-bold text-purple-400">0</span>
+        </div>
+        <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-bench-950/80 border border-slate-800/90">
+          <span class="text-[11px] text-slate-400">Streak</span>
+          <span id="streak-display" class="font-mono text-xs font-bold text-amber-400">0</span>
+        </div>
+        <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-bench-950/80 border border-slate-800/90">
+          <span class="text-[11px] text-slate-400">Score</span>
+          <span id="score-display" class="font-mono text-xs font-bold text-sky-400">0</span>
+        </div>
+        <button id="random-drill-btn" type="button" class="px-3 py-1.5 text-xs font-bold rounded-xl bg-gradient-to-r from-amber-500/25 to-orange-500/20 hover:from-amber-500/35 hover:to-orange-500/30 text-amber-200 border border-amber-500/50 transition flex items-center gap-1.5 cursor-pointer shadow-sm shadow-amber-500/10" title="Generate a brand-new randomized fault drill! (Press R)">
+          <svg class="w-3.5 h-3.5 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <polyline points="16 3 21 3 21 8"/>
+            <line x1="4" y1="20" x2="21" y2="3"/>
+            <polyline points="21 16 21 21 16 21"/>
+            <line x1="15" y1="15" x2="21" y2="21"/>
+            <line x1="4" y1="4" x2="9" y2="9"/>
+          </svg>
+          <span>Random Practice Lab</span>
+        </button>
+        <button id="syllabus-modal-btn" type="button" class="px-2.5 py-1.5 text-xs font-semibold rounded-xl bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 border border-purple-500/35 transition flex items-center gap-1.5 cursor-pointer" title="Import Custom Syllabus Notes">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <line x1="12" y1="18" x2="12" y2="12"/>
+            <line x1="9" y1="15" x2="15" y2="15"/>
+          </svg>
+          <span class="hidden md:inline">Syllabus Notes</span>
+        </button>
+        <button id="guide-modal-btn" type="button" class="px-2.5 py-1.5 text-xs font-semibold rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/35 transition flex items-center gap-1.5 cursor-pointer" title="Open Student Lab Guide">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"/>
+            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>
+            <line x1="12" y1="17" x2="12.01" y2="17"/>
+          </svg>
+          <span class="hidden md:inline">Lab Guide</span>
+        </button>
+        <button id="reset-level-btn" type="button" class="p-2 text-xs font-semibold rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700/80 transition flex items-center justify-center cursor-pointer" title="Reset Current Lab">
+          <svg class="w-3.5 h-3.5 text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+            <path d="M3 3v5h5"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Secondary Lab Selection & Category Filter Strip -->
+    <div class="border-t border-slate-800/70 bg-bench-950/90">
+      <div class="max-w-[1660px] mx-auto px-4 sm:px-6 py-2 flex flex-col gap-2">
+        <div class="flex items-center justify-between gap-3 flex-wrap">
+          <div class="flex items-center gap-1.5 flex-wrap" id="category-filters"></div>
+          <div class="hidden xl:flex items-center gap-3 text-[11px] font-mono text-slate-400 shrink-0">
+            <span>Shortcuts: <kbd class="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300">1-4</kbd> Probes • <kbd class="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300">H</kbd> Hint • <kbd class="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300">R</kbd> Random Drill</span>
+            <span class="text-slate-700">|</span>
+            <span id="track-info-pill" class="text-sky-400/90">Analog, Diodes &amp; Passive Filters (8 Labs)</span>
+          </div>
+        </div>
+        <nav aria-label="Circuit Troubleshooting Labs" class="flex items-center gap-1.5 overflow-x-auto max-w-full pb-0.5" id="level-tabs"></nav>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main 3-Column Lab Workbench -->
+  <main class="flex-1 max-w-[1660px] w-full mx-auto px-4 sm:px-6 py-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+    <!-- LEFT/CENTER WORKSPACE (8 cols on xl) -->
+    <div class="lg:col-span-7 xl:col-span-8 flex flex-col gap-4">
+
+      <!-- Lab Brief & Symptom Card -->
+      <section class="rounded-2xl hw-panel p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+          <div class="flex items-center gap-2">
+            <span id="level-badge" class="px-2 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/30 text-[11px] font-mono font-semibold text-amber-300 uppercase tracking-wider">LAB 01 // DC NETWORKS</span>
+            <span id="drill-mode-badge" class="hidden px-2 py-0.5 text-[10px] font-mono font-bold rounded-md bg-amber-500/20 text-amber-200 border border-amber-400/50 animate-pulse">⚡ RANDOM DRILL</span>
+          </div>
+          <span id="level-status-badge" class="hidden px-2.5 py-0.5 text-[11px] font-mono font-semibold rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/35">✓ FAULT VERIFIED</span>
+        </div>
+        <div class="flex flex-wrap items-baseline justify-between gap-2 mb-2.5">
+          <h2 id="circuit-title" class="text-base sm:text-lg font-bold text-white">Loaded Resistive Voltage Divider</h2>
+          <span class="text-[11px] text-slate-400 bg-bench-950/80 px-2.5 py-1 rounded-lg border border-slate-800/80">Nominal Spec: <strong id="expected-spec" class="font-mono text-emerald-300"></strong></span>
+        </div>
+
+        <div class="p-3 rounded-xl bg-gradient-to-r from-rose-950/40 to-rose-950/20 border border-rose-500/30 flex items-start gap-2.5">
+          <svg class="w-4 h-4 text-rose-400 mt-0.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"/>
+            <line x1="12" y1="8" x2="12" y2="12"/>
+            <line x1="12" y1="16" x2="12.01" y2="16"/>
+          </svg>
+          <p class="text-xs text-slate-200 leading-relaxed">
+            <span class="font-semibold text-rose-300">Observed Bench Symptom: </span>
+            <span id="circuit-symptom">Loading...</span>
+          </p>
+        </div>
+      </section>
+
+      <!-- Interactive Physical + IEEE Schematic Bench -->
+      <section class="rounded-2xl hw-panel overflow-hidden flex flex-col">
+        <div class="px-4 py-2.5 hw-subbar flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]"></span>
+            <span class="text-xs font-mono font-semibold uppercase tracking-wider text-slate-200">Interactive Circuit Bench (IEEE Schematic + Live Node Probes)</span>
+          </div>
+          <div class="flex items-center gap-3 text-[11px] font-mono">
+            <span class="flex items-center gap-1.5 text-red-400">
+              <span class="w-2.5 h-2.5 rounded-full bg-red-500/30 border border-red-400 inline-block"></span> Active Probe
+            </span>
+            <span class="flex items-center gap-1.5 text-amber-300">
+              <span class="w-2.5 h-2.5 rounded-sm bg-amber-400/30 border border-amber-400 inline-block"></span> Suspect Part
+            </span>
+          </div>
+        </div>
+
+        <!-- Digital Logic Input Switch Bar -->
+        <div id="digital-controls-bar" class="hidden px-4 py-2.5 bg-indigo-950/45 border-b border-indigo-500/30 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-[11px] font-mono font-bold text-indigo-300 uppercase tracking-wider flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-indigo-400"></span>
+              Logic Input Switches:
+            </span>
+            <div id="digital-switch-buttons" class="flex items-center gap-2 flex-wrap"></div>
+          </div>
+          <div class="flex items-center gap-2 text-[11px] font-mono">
+            <span class="text-slate-400">Expected Output:</span>
+            <span id="digital-expected-out" class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 font-bold">Y = 1 (5.0V)</span>
+          </div>
+        </div>
+
+        <div class="relative schematic-grid w-full flex items-center justify-center p-2 sm:p-4 min-h-[375px]">
+          <svg id="schematic-svg" viewBox="0 0 820 390" class="w-full h-auto max-h-[430px] select-none" role="img" aria-label="Interactive Electronic Circuit Schematic"></svg>
+
+          <!-- Floating Active Probe Readout Pill -->
+          <div class="absolute bottom-3 left-3 px-3 py-1.5 rounded-xl bg-bench-950/90 border border-red-500/40 backdrop-blur-md flex items-center gap-2 shadow-lg">
+            <span class="w-2.5 h-2.5 rounded-full bg-red-500 shadow-[0_0_8px_#ef4444]"></span>
+            <span class="text-xs font-mono text-slate-200">Red Lead: <strong id="active-probe-label" class="text-sky-400">TP1</strong></span>
+            <span class="text-[11px] font-mono text-slate-500 hidden sm:inline">| Black Lead: GND</span>
+          </div>
+        </div>
+
+        <!-- Quick Probe Bar & Interaction Hint -->
+        <div class="px-4 py-2.5 bg-bench-900/95 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-[10px] font-mono text-slate-400 uppercase tracking-wider">Quick Probe:</span>
+            <div id="probe-buttons" class="flex flex-wrap gap-1.5"></div>
+          </div>
+          <span class="text-[11px] text-slate-400">Click <strong class="text-amber-400">any component</strong> to highlight as suspect</span>
+        </div>
+      </section>
+
+      <!-- Bottom Instrument Row: Virtual DMM + Digital Storage Oscilloscope -->
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+
+        <!-- Virtual Digital Multimeter (DMM-87V) -->
+        <section class="md:col-span-5 rounded-2xl hw-panel p-4 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <div class="flex items-center gap-2">
+                <span id="dmm-badge" class="px-2 py-0.5 rounded bg-amber-500/15 text-[10px] font-mono font-bold text-amber-400 border border-amber-500/40 shadow-sm">DMM-87V</span>
+                <h3 id="dmm-title" class="text-sm font-bold text-white">Multimeter</h3>
+              </div>
+              <span id="dmm-node-desc" class="text-xs font-mono text-sky-400 font-semibold px-2 py-0.5 rounded bg-sky-500/10 border border-sky-500/25">Node: TP1</span>
+            </div>
+
+            <div class="space-y-2">
+              <div class="p-2.5 rounded-xl lcd-bezel flex items-center justify-between">
+                <span id="dmm-row1-label" class="text-[11px] font-mono text-slate-400">DC VOLTAGE (V_DC)</span>
+                <span id="dmm-vdc" class="font-mono text-base sm:text-lg font-bold text-sky-400 tracking-tight drop-shadow-[0_0_8px_rgba(56,189,248,0.35)]">0.00 V</span>
+              </div>
+              <div class="p-2.5 rounded-xl lcd-bezel flex items-center justify-between">
+                <span id="dmm-row2-label" class="text-[11px] font-mono text-slate-400">AC PEAK-TO-PEAK (V_pp)</span>
+                <span id="dmm-vpp" class="font-mono text-base sm:text-lg font-bold text-amber-400 tracking-tight drop-shadow-[0_0_8px_rgba(251,191,36,0.3)]">0.01 V</span>
+              </div>
+              <div class="p-2.5 rounded-xl lcd-bezel flex items-center justify-between">
+                <span id="dmm-row3-label" class="text-[11px] font-mono text-slate-400">FREQUENCY / STATE</span>
+                <span id="dmm-freq" class="font-mono text-base sm:text-lg font-bold text-emerald-400 tracking-tight drop-shadow-[0_0_8px_rgba(52,211,153,0.3)]">DC</span>
+              </div>
+              <!-- Healthy Expected Reference Banner -->
+              <div id="beginner-ref-banner" class="p-2 rounded-xl bg-emerald-950/35 border border-emerald-500/35 flex items-center justify-between text-[11px] font-mono">
+                <span class="text-emerald-300">Healthy Expected:</span>
+                <span id="beginner-ref-value" class="text-emerald-200 font-semibold">+10.0 V DC</span>
+              </div>
+            </div>
+          </div>
+          <p id="dmm-footer-note" class="mt-3 text-[11px] text-slate-500 font-mono">True-RMS Auto-Ranging • Reference: GND</p>
+        </section>
+
+        <!-- Live Digital Storage Oscilloscope (DSO-200) -->
+        <section class="md:col-span-7 rounded-2xl hw-panel p-4 flex flex-col justify-between">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-[10px] font-mono font-bold text-emerald-400 border border-emerald-500/40 shadow-sm">DSO-200</span>
+              <h3 class="text-sm font-bold text-white">Oscilloscope</h3>
+            </div>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer text-[11px] text-slate-300 select-none bg-bench-950/90 px-2.5 py-1 rounded-lg border border-slate-800 hover:border-emerald-500/40 transition">
+              <input type="checkbox" id="toggle-ref-wave" class="rounded border-slate-600 bg-slate-800 text-emerald-500 focus:ring-emerald-500/40" />
+              <span>Overlay Healthy Ref</span>
+            </label>
+          </div>
+
+          <div class="relative rounded-xl overflow-hidden lcd-bezel">
+            <canvas id="scope-canvas" class="w-full h-44 block"></canvas>
+            <div class="px-3 py-1.5 bg-bench-950/95 border-t border-slate-800/90 flex items-center justify-between text-[10px] font-mono text-slate-400">
+              <span id="scope-scale">CH1: 5V/div | 5ms/div</span>
+              <span class="flex items-center gap-2.5">
+                <span class="flex items-center gap-1 text-sky-400"><span class="w-2.5 h-0.5 bg-sky-400 inline-block"></span> Live</span>
+                <span id="ref-legend" class="hidden items-center gap-1 text-emerald-400"><span class="w-2.5 h-0.5 bg-emerald-400 inline-block"></span> Healthy</span>
+              </span>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </div>
+
+    <!-- RIGHT COLUMN (4 cols on xl): Fault Diagnosis Submission + Voice-Enabled AI Lab Mentor -->
+    <div class="lg:col-span-5 xl:col-span-4 flex flex-col gap-4">
+
+      <!-- Fault Diagnosis Submission & Theory Hints Card -->
+      <section class="rounded-2xl hw-panel p-4">
+        <div class="flex items-center justify-between mb-2.5">
+          <h3 class="text-sm font-bold text-white flex items-center gap-2">
+            <svg class="w-4 h-4 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
+            </svg>
+            Submit Fault Diagnosis
+          </h3>
+          <div class="flex items-center gap-2">
+            <button id="hint-btn" type="button" class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/35 text-[11px] font-mono font-semibold transition cursor-pointer">
+              Theory Hint (<span id="hint-counter">0/3</span>)
+            </button>
+          </div>
+        </div>
+
+        <!-- Progressive Theory Hint Box -->
+        <div id="hint-box" class="hidden mb-3 p-2.5 rounded-xl bg-amber-950/35 border border-amber-500/35 text-xs text-amber-100 leading-relaxed"></div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label for="select-component" class="block text-[11px] font-medium text-slate-300 mb-1">Suspect Component</label>
+            <select id="select-component" class="w-full rounded-xl bg-bench-950 border border-slate-700/90 px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-sky-500 transition"></select>
+          </div>
+
+          <div>
+            <label for="select-fault-type" class="block text-[11px] font-medium text-slate-300 mb-1">Fault Mode</label>
+            <select id="select-fault-type" class="w-full rounded-xl bg-bench-950 border border-slate-700/90 px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-500 transition">
+              <option value="">-- Select fault mode --</option>
+              <option value="open">Open Circuit / Open Trace (Disconnected)</option>
+              <option value="short">Short Circuit (To GND / Rail / Internal)</option>
+              <option value="reversed">Reversed Polarity / Orientation</option>
+              <option value="floating">Floating Input / Stuck-At Logic Fault</option>
+              <option value="drifted">Drifted / Out-of-Tolerance Component Value</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Feedback Banner -->
+        <div id="diagnosis-feedback" class="hidden mt-3 p-3 rounded-xl border text-xs leading-relaxed"></div>
+
+        <div class="mt-3 pt-3 border-t border-slate-800/80 flex items-center gap-2">
+          <button id="submit-diagnosis-btn" type="button" class="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-sky-500 hover:from-emerald-400 hover:to-sky-400 text-slate-950 font-bold text-xs shadow-lg shadow-emerald-500/20 transition cursor-pointer">
+            Verify Diagnosis (+100 PTS)
+          </button>
+          <button id="next-level-btn" type="button" class="hidden py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition cursor-pointer">
+            Next Lab →
+          </button>
+        </div>
+      </section>
+
+      <!-- Socratic AI Lab Mentor with Integrated Voice Assistant -->
+      <aside class="rounded-2xl hw-panel flex-1 flex flex-col min-h-[430px] xl:max-h-[calc(100vh-19.5rem)] overflow-hidden">
+        <div class="p-3 hw-subbar flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-xl bg-sky-500/15 border border-sky-400/40 flex items-center justify-center text-sky-400 shrink-0 shadow-sm">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 2a4 4 0 0 1 4 4v2h1a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3h1V6a4 4 0 0 1 4-4z"/>
+                <circle cx="9" cy="13" r="1" fill="currentColor"/>
+                <circle cx="15" cy="13" r="1" fill="currentColor"/>
+                <path d="M9 17h6" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div>
+              <div class="flex items-center gap-1.5">
+                <h3 class="text-sm font-bold text-white">Socratic AI Lab Mentor</h3>
+                <span class="px-1.5 py-0.2 text-[9px] font-mono font-bold uppercase rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Voice + Text</span>
+              </div>
+              <p class="text-[11px] text-slate-400">Guides via circuit theory • Reveals solution on request</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <button id="stop-speech-btn" type="button" class="hidden px-2 py-1 rounded-lg bg-sky-500/20 border border-sky-400/50 text-sky-300 text-[10px] font-mono items-center gap-1.5 cursor-pointer" title="Stop Voice Readout">
+              <span class="flex items-end gap-0.5 h-3.5">
+                <span class="w-0.5 bg-sky-400 voice-bar"></span>
+                <span class="w-0.5 bg-sky-400 voice-bar"></span>
+                <span class="w-0.5 bg-sky-400 voice-bar"></span>
+                <span class="w-0.5 bg-sky-400 voice-bar"></span>
+              </span>
+              <span>Stop</span>
+            </button>
+
+            <button id="tts-toggle-btn" type="button" class="px-2 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 text-[11px] font-mono flex items-center gap-1 transition cursor-pointer" title="Toggle AI Voice Readout (Text-to-Speech)">
+              <svg id="tts-icon-on" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+              </svg>
+              <svg id="tts-icon-off" class="w-3.5 h-3.5 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                <line x1="23" y1="9" x2="17" y2="15"/>
+                <line x1="17" y1="9" x2="23" y2="15"/>
+              </svg>
+              <span class="hidden sm:inline" id="tts-label">Voice On</span>
+            </button>
+
+            <button id="clear-chat-btn" type="button" class="text-[11px] font-mono text-slate-400 hover:text-slate-200 px-2 py-1.5 rounded-lg hover:bg-slate-800 transition cursor-pointer" title="Reset Mentor Chat">
+              Clear
+            </button>
+          </div>
+        </div>
+
+        <!-- Live Telemetry Sync Banner -->
+        <div class="px-3.5 py-1.5 bg-bench-950/90 border-b border-slate-800/80 flex items-center justify-between text-[11px] font-mono text-slate-400">
+          <span>Probing: <strong id="ai-sync-node" class="text-sky-400">TP1</strong></span>
+          <span id="ai-sync-reading" class="text-slate-300">+10.0 V DC | 0.01 Vpp</span>
+        </div>
+
+        <!-- Voice Recognition Live Interim Status Bar -->
+        <div id="voice-status-bar" class="hidden px-3.5 py-2 bg-rose-950/45 border-b border-rose-500/40 flex items-center justify-between gap-2 text-xs text-rose-200">
+          <div class="flex items-center gap-2 truncate">
+            <span class="w-2 h-2 rounded-full bg-rose-500 animate-ping shrink-0"></span>
+            <span id="voice-interim-text" class="truncate italic">Listening... speak your circuit question</span>
+          </div>
+          <button id="cancel-voice-btn" type="button" class="text-[11px] font-mono text-rose-300 hover:text-white underline shrink-0 cursor-pointer">Cancel</button>
+        </div>
+
+        <!-- Chat Message Stream -->
+        <div id="ai-chat-messages" class="flex-1 overflow-y-auto p-3.5 space-y-3 text-xs sm:text-[13px] leading-relaxed"></div>
+
+        <!-- Starter Question Chips -->
+        <div class="px-3 py-2 border-t border-slate-800/80 bg-bench-950/60 flex flex-wrap gap-1.5" id="quick-prompts">
+          <button type="button" data-prompt="Where should I probe next to isolate the fault?" class="px-2.5 py-1 rounded-lg bg-bench-850 hover:bg-slate-800 text-sky-300 border border-slate-700/80 text-[11px] transition cursor-pointer text-left">
+            Where should I probe next?
+          </button>
+          <button type="button" data-prompt="Explain what my current DMM and oscilloscope readings mean." class="px-2.5 py-1 rounded-lg bg-bench-850 hover:bg-slate-800 text-emerald-300 border border-slate-700/80 text-[11px] transition cursor-pointer text-left">
+            Explain this reading
+          </button>
+          <button type="button" data-prompt="Tell me the direct answer and explain the fault." class="px-2.5 py-1 rounded-lg bg-bench-850 hover:bg-slate-800 text-rose-300 border border-rose-500/35 text-[11px] transition cursor-pointer text-left">
+            Give me the answer
+          </button>
+        </div>
+
+        <!-- Chat Input Form + Voice Microphone Button -->
+        <form id="ai-chat-form" class="p-3 bg-bench-900/95 border-t border-slate-800 flex items-center gap-2">
+          <button id="mic-btn" type="button" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer shrink-0" title="Speak Question via Microphone">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+              <line x1="12" y1="19" x2="12" y2="23"/>
+              <line x1="8" y1="23" x2="16" y2="23"/>
+            </svg>
+          </button>
+          <input
+            type="text"
+            id="ai-chat-input"
+            placeholder="Ask your mentor about voltages, gates, or signals..."
+            autocomplete="off"
+            class="flex-1 rounded-xl bg-bench-950 border border-slate-700 px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-500 transition"
+          />
+          <button type="submit" class="px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs transition cursor-pointer shrink-0">
+            Ask
+          </button>
+        </form>
+      </aside>
+    </div>
+  </main>
+
+  <!-- MODAL 1: Syllabus Notes & Custom Lab Context Importer -->
+  <div id="syllabus-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="w-full max-w-xl rounded-2xl bg-bench-900 border border-slate-700 shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 bg-bench-850 border-b border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-purple-400"></span>
+          <h3 class="text-sm font-bold text-white">Import Course Syllabus / Lab Manual Notes</h3>
+        </div>
+        <button type="button" class="close-modal text-slate-400 hover:text-white text-lg font-bold px-2 cursor-pointer">&times;</button>
+      </div>
+      <div class="p-5 space-y-3 text-xs text-slate-300">
+        <p class="leading-relaxed">
+          Paste formulas, cut-off equations, Boolean identities, or professor lab notes below. The <strong class="text-sky-300">Socratic AI Lab Mentor</strong> will weave your course terminology into its hints and explanations!
+        </p>
+        <textarea id="syllabus-textarea" rows="5" placeholder="e.g., RC Low-Pass cutoff f_c = 1/(2*pi*R*C). Silicon diode forward drop V_D = 0.7V. De Morgan's Law: (A.B)' = A' + B'..." class="w-full rounded-xl bg-bench-950 border border-slate-700 p-3 font-mono text-xs text-slate-200 focus:outline-none focus:border-purple-500"></textarea>
+        <div id="syllabus-saved-msg" class="hidden text-emerald-400 font-mono text-[11px]">✓ Syllabus notes synced with AI Lab Mentor!</div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="clear-syllabus-btn" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold cursor-pointer">Clear Notes</button>
+          <button type="button" id="save-syllabus-btn" class="px-4 py-2 rounded-xl bg-purple-500 hover:bg-purple-400 text-slate-950 font-bold cursor-pointer">Sync with AI Mentor</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Student Lab Troubleshooting Guide -->
+  <div id="guide-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="w-full max-w-2xl rounded-2xl bg-bench-900 border border-slate-700 shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 bg-bench-850 border-b border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>
+          <h3 class="text-sm font-bold text-white">DeadBread — Signal-Tracing Methodology</h3>
+        </div>
+        <button type="button" class="close-modal text-slate-400 hover:text-white text-lg font-bold px-2 cursor-pointer">&times;</button>
+      </div>
+      <div class="p-5 space-y-3.5 text-xs text-slate-300 max-h-[75vh] overflow-y-auto leading-relaxed">
+        <div class="p-3 rounded-xl bg-bench-950 border border-slate-800">
+          <h4 class="font-bold text-sky-400 mb-1">1. Half-Split Signal Tracing (Divide &amp; Conquer)</h4>
+          <p>Click any red/cyan test point (<span class="font-mono text-sky-300">TP1, TP2, TP3...</span>) on the schematic to place your red DMM/DSO probe. Compare the live reading against the <span class="text-emerald-300">Healthy Expected</span> reference.</p>
+        </div>
+        <div class="p-3 rounded-xl bg-bench-950 border border-slate-800">
+          <h4 class="font-bold text-amber-400 mb-1">2. Diagnostic Signatures (Open vs. Short vs. Floating)</h4>
+          <ul class="list-disc pl-4 space-y-1 text-slate-300">
+            <li><strong class="text-white">Open Circuit:</strong> Full supply voltage appears upstream of the break; 0 V (or floating noise) appears downstream because current cannot flow ($I = 0$).</li>
+            <li><strong class="text-white">Short to Ground:</strong> Node voltage collapses near <span class="font-mono">0.00 V</span>, while upstream resistors drop the entire supply rail.</li>
+            <li><strong class="text-white">Digital Floating Input:</strong> Unconnected TTL/CMOS inputs drift into the indeterminate threshold region (~1.4V–2.2V) or oscillate with 50/60 Hz hum.</li>
+          </ul>
+        </div>
+        <div class="p-3 rounded-xl bg-bench-950 border border-slate-800">
+          <h4 class="font-bold text-emerald-400 mb-1">3. Live Reference Overlay &amp; AI Lab Mentor</h4>
+          <p>Toggle <strong>Overlay Healthy Ref</strong> on the DSO-200 oscilloscope to compare the live waveform against a nominal circuit trace in real time. Ask the AI Mentor via text or voice anytime!</p>
+        </div>
+        <div class="flex justify-end pt-1">
+          <button type="button" class="close-modal px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold cursor-pointer">Back to Workbench</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
