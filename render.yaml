@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: deadbread
+    runtime: python
+    plan: free
+    # Standard library only: nothing to install.
+    buildCommand: echo "No dependencies to install"
+    startCommand: python app.py
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      # Render asks for this value in the dashboard when the Blueprint is created.
+      # Never commit the real key.
+      - key: GEMINI_API_KEY
+        sync: false
