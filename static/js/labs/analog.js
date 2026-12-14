@@ -10,7 +10,6 @@
   const TAU = 2 * Math.PI;
   const sin = (t) => Math.sin(TAU * t);
   const is = (f, comp, mode) => !!f && f.comp === comp && (!mode || f.mode === mode);
-  const saw = (t) => (t % 1) - 0.5;  // ripple shape (-0.5..0.5)
 
   // ===========================================================================
   // OHM'S LAW — 3-resistor voltage divider ladder
@@ -380,6 +379,17 @@
   // VOLTAGE MULTIPLIERS — Greinacher ladder, Vm = 10 V, 50 Hz
   // N1 = Vi + Vc1 (clamped), N2 = 2(Vm−Vd), N3 = N1 + Vc3, N4 = 4(Vm−Vd)
   // ===========================================================================
+  // Reservoir-capacitor ripple: slow linear discharge into the load, then a fast
+  // recharge that ends at tp (the moment the charging diode conducts hardest).
+  // Peak = hi, trough = hi − r.
+  function ripple(hi, r, tp) {
+    const w = 0.16;
+    return (t) => {
+      const u = (((t - tp) % 1) + 1) % 1;
+      if (u < 1 - w) return hi - r * u / (1 - w);
+      return hi - r + r * (1 - Math.cos(Math.PI * (u - (1 - w)) / w)) / 2;
+    };
+  }
   function ladder(f, stages) {
     const vs = (t) => VM * sin(t);
     let N1; let vc1;
@@ -389,21 +399,21 @@
     const maxN1 = is(f, 'D1', 'short') ? 0 : VM + vc1;
     const minN1 = is(f, 'D1', 'short') ? 0 : is(f, 'C1', 'short') ? -VD : -VD;
     const n2dc = is(f, 'D2', 'open') ? 0 : Math.max(0, maxN1 - VD);
-    const r2 = is(f, 'C2', 'drifted') ? 5 : 0.12;
-    const N2 = n2dc > 0 ? (t) => n2dc - r2 / 2 - r2 * saw(t) : () => 0;
+    const r2 = is(f, 'C2', 'drifted') ? 5 : stages === 2 ? 1.0 : 0.6;
+    const N2 = n2dc > 0 ? ripple(n2dc, r2, 0.25) : () => 0;
     const out = { vs, N1, N2 };
     if (stages >= 3) {
       let vc3 = is(f, 'D3', 'open') ? 0 : Math.max(0, (n2dc - VD) - minN1);
-      const r3 = is(f, 'C3', 'drifted') ? 6 : 0.15;
+      const r3 = is(f, 'C3', 'drifted') ? 6 : 1.5;
       if (is(f, 'C3', 'drifted')) vc3 *= 0.8;
       out.N3 = (t) => N1(t) + vc3;
-      out.VO3 = vc3 > 0 ? (t) => vc1 + vc3 - r3 / 2 - r3 * saw(t) : () => vc1 + vc3;
+      out.VO3 = vc3 > 0 ? ripple(vc1 + vc3, r3, 0.75) : () => vc1 + vc3;
       if (stages >= 4) {
         const maxN3 = maxN1 + vc3;
         const n4dc = is(f, 'D4', 'open') ? n2dc : Math.max(n2dc, maxN3 - VD);
-        const r4 = is(f, 'C4', 'drifted') ? 8 : 0.2;
+        const r4 = is(f, 'C4', 'drifted') ? 8 : 2.0;
         const n4 = is(f, 'C4', 'drifted') ? n2dc + (n4dc - n2dc) * 0.75 : n4dc;
-        out.N4 = n4 > 0 ? (t) => n4 - r4 / 2 - r4 * saw(t) : () => 0;
+        out.N4 = n4 > 0 ? ripple(n4, r4, 0.25) : () => 0;
       }
     }
     return out;
@@ -437,7 +447,7 @@
   const mult = (stages, id, n, name, faults, extraProbes, expect) => analogLab({
     id, category: 'Voltage Multipliers', code: `MULTIPLIER ${String(n).padStart(2, '0')}`,
     shortName: name.replace('Half-Wave Voltage ', '').replace('Voltage ', ''), title: name,
-    spec: `Vs = 10 Vp (7.07 Vrms), 50 Hz | C = 100 µF | Vd = 0.7 V | Vo ≈ ${stages}(Vm − Vd) = ${(stages * (VM - VD)).toFixed(1)} V`,
+    spec: `Vs = 10 Vp (7.07 Vrms), 50 Hz | C = 100 µF | Vd = 0.7 V | Vo(peak) ≈ ${stages}(Vm − Vd) = ${(stages * (VM - VD)).toFixed(1)} V | load ripple ≈ ${({ 2: '1.0', 3: '1.5', 4: '2.0' })[stages]} V p-p`,
     freq: 50,
     components: [
       { id: 'VS', name: 'VS (10 Vp, 50 Hz transformer secondary)' },
@@ -462,7 +472,7 @@
     { comp: 'C1', mode: 'short', explanation: 'C1 is SHORTED, so there is no clamping stage and the circuit acts as a plain half-wave peak rectifier: Vo ≈ Vm − Vd = 9.3 V instead of 18.6 V.' },
     { comp: 'D1', mode: 'short', explanation: 'D1 is SHORTED, so node N1 is tied to ground, C1 just takes the whole input, and nothing is passed on: Vo = 0 V.' },
     { comp: 'C2', mode: 'drifted', explanation: 'C2 has lost capacitance, so it cannot hold its charge between peaks: the output DC sags and shows several volts of 50 Hz ripple.' }
-  ], [], { TP2: { min: -0.7, max: 19.3 }, TP3: { mean: 18.6, tol: 0.2 } });
+  ], [], { TP2: { min: -0.7, max: 19.3 }, TP3: { max: 18.6, pp: 1.0, tol: 0.2 } });
 
   mult(3, 'mult-3', 2, 'Voltage Tripler', [
     { comp: 'D3', mode: 'open', explanation: 'D3 is OPEN, so C3 never charges. The output across C1 + C3 is then only C1\'s 9.3 V. N2 still shows a healthy 18.6 V.' },
@@ -470,7 +480,7 @@
     { comp: 'C1', mode: 'short', explanation: 'C1 is SHORTED, so the first clamp stage is lost: N2 charges only to 9.3 V and the output falls to about 9.3 V.' },
     { comp: 'C3', mode: 'drifted', explanation: 'C3 has lost capacitance, so the output sags below 3Vm and shows heavy 50 Hz ripple.' }
   ], [{ id: 'TP4', node: 'VO3', label: 'TP4 (Vo across C1 + C3)', x: 500, y: 110 }],
-  { TP2: { min: -0.7, max: 19.3 }, TP3: { mean: 18.6, tol: 0.2 }, TP4: { mean: 27.9, tol: 0.2 } });
+  { TP2: { min: -0.7, max: 19.3 }, TP3: { max: 18.6, tol: 0.2 }, TP4: { max: 27.9, pp: 1.5, tol: 0.2 } });
 
   mult(4, 'mult-4', 3, 'Voltage Quadrupler', [
     { comp: 'D4', mode: 'open', explanation: 'D4 is OPEN, so C4 never charges and the output N4 stays at N2\'s 18.6 V (2Vm instead of 4Vm). N3 still swings normally.' },
@@ -480,7 +490,7 @@
   ], [
     { id: 'TP4', node: 'N3', label: 'TP4 (Node N3: C3/D3/D4)', x: 500, y: 110 },
     { id: 'TP5', node: 'N4', label: 'TP5 (Output N4 = 4Vm)', x: 680, y: 290 }
-  ], { TP3: { mean: 18.6, tol: 0.2 }, TP5: { mean: 37.2, tol: 0.2 } });
+  ], { TP3: { max: 18.6, tol: 0.2 }, TP5: { max: 37.2, pp: 2.0, tol: 0.2 } });
 
   // ===========================================================================
   // IC VOLTAGE REGULATOR — 7805 +5 V LED supply
