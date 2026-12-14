@@ -163,7 +163,7 @@
     '#334155': '#94A3B8'  // dim strokes
   };
   function themeSvg(svg) {
-    if (isDark()) return svg;
+    if (isDark()) return svg.replace(/#0c121e\b/gi, '#160F2E'); // violet-tinted part bodies
     return svg.replace(/#[0-9a-fA-F]{6}\b/g, (hex) => LIGHT_SVG[hex.toLowerCase()] || hex);
   }
   function setTheme(theme) {
@@ -263,7 +263,7 @@
     const light = !isDark();
     const RED = light ? '#B91C1C' : '#EF4444';
     const CYAN = light ? '#0369A1' : '#38BDF8';
-    const PAD = light ? '#FFFFFF' : '#060A11';
+    const PAD = light ? '#FFFFFF' : '#120D26';
 
     const probesSvg = probes.map((p) => {
       const isActive = p.id === state.activeProbeId;
@@ -272,7 +272,7 @@
           ${isActive ? `<circle cx="${p.x}" cy="${p.y}" r="14" fill="none" stroke="${RED}" stroke-width="2" class="active-probe-pulse"/>` : ''}
           <circle class="probe-outer" cx="${p.x}" cy="${p.y}" r="10" fill="${PAD}" stroke="${isActive ? RED : CYAN}" stroke-width="2.2"/>
           <circle cx="${p.x}" cy="${p.y}" r="4" fill="${isActive ? RED : CYAN}"/>
-          <rect x="${p.x - 22}" y="${p.y - 29}" width="44" height="16" rx="4" fill="${PAD}" fill-opacity="0.95" stroke="${isActive ? RED : (light ? '#D8DEE8' : '#243044')}" stroke-width="1"/>
+          <rect x="${p.x - 22}" y="${p.y - 29}" width="44" height="16" rx="4" fill="${PAD}" fill-opacity="0.95" stroke="${isActive ? RED : (light ? '#E2DCF2' : '#352B5E')}" stroke-width="1"/>
           <text x="${p.x}" y="${p.y - 18}" fill="${isActive ? RED : CYAN}" font-size="10" font-weight="bold" font-family="JetBrains Mono" text-anchor="middle">${p.id}</text>
         </g>
       `;
@@ -364,7 +364,7 @@
   // =========================================================================
   const SCOPE_COL = {
     live: '#34d399', vi: '#a78bfa', ref: '#fb923c', peak: '#f87171', reading: '#FACC15',
-    grid: 'rgba(51, 65, 85, 0.45)', axis: 'rgba(148, 163, 184, 0.55)', text: '#94a3b8'
+    grid: 'rgba(124, 104, 190, 0.28)', axis: 'rgba(167, 139, 250, 0.55)', text: '#A7A1C6'
   };
   let scopeSignature = '';
 
@@ -484,7 +484,7 @@
     const X = (tSec) => L + (tSec / tSpan) * pw;
     const Y = (v) => T + ((yMax - v) / (yMax - yMin)) * ph;
 
-    ctx.fillStyle = '#05080D';
+    ctx.fillStyle = '#0D0A1C';
     ctx.fillRect(0, 0, W, H);
 
     ctx.font = '11px ui-sans-serif, system-ui, sans-serif';

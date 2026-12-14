@@ -4,16 +4,23 @@
    Tailwind maps its colour names (bg-card, text-ink, ...) to these.
    =================================================================== */
 :root {
-  --page: #F5F7FA;
+  /* Light: violet-tinted, matching BreadboardBuddy */
+  --page: #F6F4FB;
+  --page-glow-a: rgba(139, 92, 246, 0.14);
+  --page-glow-b: rgba(56, 189, 248, 0.10);
   --card: #FFFFFF;
-  --raised: #EEF2F7;
-  --border: #D8DEE8;
-  --text: #0F172A;
-  --muted: #526073;
-  --brand: #C2410C;
-  --primary: #0369A1;
+  --card-grad: linear-gradient(180deg, #FFFFFF 0%, #FBFAFF 100%);
+  --hero-grad: linear-gradient(115deg, #F3EEFF 0%, #FFFFFF 55%, #ECF7FD 100%);
+  --raised: #F1EEFA;
+  --border: #E2DCF2;
+  --text: #1E1B3A;
+  --muted: #5B5675;
+  --brand: #6D28D9;
+  --primary: #6D28D9;
+  --grad-a: #7C3AED;
+  --grad-b: #0284C7;
   --on-primary: #FFFFFF;
-  --primary-soft: #E0F2FE;
+  --primary-soft: #EDE9FE;
   --success: #15803D;
   --on-success: #FFFFFF;
   --success-soft: #F0FDF4;
@@ -23,56 +30,66 @@
   --sym-line: #FECACA;
   --suspect: #92400E;
   --suspect-bg: #FEF3C7;
-  --mentor: #0F766E;
+  --mentor: #6D28D9;
   --on-mentor: #FFFFFF;
-  --mentor-soft: #F0FDFA;
+  --mentor-soft: #F3EEFF;
   --tp-red: #B91C1C;
   --tp-cyan: #0369A1;
-  --screen: #05080D;
+  --screen: #0D0A1C;
   --reading: #FACC15;
-  --grid-dot: rgba(51, 65, 85, 0.18);
-  --grid-line: rgba(51, 65, 85, 0.07);
-  --schematic-bg: #FBFCFE;
-  --panel-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
-  --scroll-thumb: #C3CCDA;
+  --grid-dot: rgba(76, 29, 149, 0.16);
+  --grid-line: rgba(76, 29, 149, 0.05);
+  --schematic-bg: #FCFBFF;
+  --panel-shadow: 0 1px 2px rgba(30, 27, 58, 0.05), 0 8px 24px -16px rgba(76, 29, 149, 0.25);
+  --scroll-thumb: #CFC6EA;
   color-scheme: light;
 }
 
 html[data-theme="dark"] {
-  --page: #0B1120;
-  --card: #111827;
-  --raised: #1A2333;
-  --border: #243044;
-  --text: #E5E7EB;
-  --muted: #94A3B8;
-  --brand: #F97316;
-  --primary: #38BDF8;
-  --on-primary: #0B1120;
-  --primary-soft: #0C2A3A;
+  --page: #110C22;
+  --page-glow-a: rgba(124, 58, 237, 0.28);
+  --page-glow-b: rgba(14, 165, 233, 0.16);
+  --card: #1A1433;
+  --card-grad: linear-gradient(180deg, rgba(38, 29, 74, 0.82) 0%, rgba(24, 18, 48, 0.86) 100%);
+  --hero-grad: linear-gradient(115deg, rgba(76, 45, 150, 0.55) 0%, rgba(30, 22, 62, 0.85) 55%, rgba(18, 52, 78, 0.75) 100%);
+  --raised: #241C45;
+  --border: #352B5E;
+  --text: #EEEBFA;
+  --muted: #A7A1C6;
+  --brand: #A78BFA;
+  --primary: #8B5CF6;
+  --grad-a: #8B5CF6;
+  --grad-b: #38BDF8;
+  --on-primary: #FFFFFF;
+  --primary-soft: #2C2155;
   --success: #22C55E;
   --on-success: #0B1120;
-  --success-soft: #0D2418;
+  --success-soft: #0F2A1F;
   --success-line: #166534;
   --danger: #F87171;
-  --sym-bg: #2A1216;
-  --sym-line: #7F1D1D;
+  --sym-bg: #2E1426;
+  --sym-line: #7F1D3A;
   --suspect: #FACC15;
-  --suspect-bg: #2A2410;
-  --mentor: #2DD4BF;
-  --on-mentor: #0B1120;
-  --mentor-soft: #0F2E2B;
+  --suspect-bg: #2E2712;
+  --mentor: #A78BFA;
+  --on-mentor: #FFFFFF;
+  --mentor-soft: #2C2155;
   --tp-red: #EF4444;
   --tp-cyan: #38BDF8;
-  --grid-dot: rgba(56, 189, 248, 0.14);
-  --grid-line: rgba(148, 163, 184, 0.06);
-  --schematic-bg: #080D18;
-  --panel-shadow: 0 10px 28px -12px rgba(0, 0, 0, 0.7);
-  --scroll-thumb: #243044;
+  --grid-dot: rgba(167, 139, 250, 0.16);
+  --grid-line: rgba(167, 139, 250, 0.06);
+  --schematic-bg: #120D26;
+  --panel-shadow: 0 18px 40px -20px rgba(0, 0, 0, 0.8);
+  --scroll-thumb: #3A2F66;
   color-scheme: dark;
 }
 
 body {
-  background: var(--page);
+  background-color: var(--page);
+  background-image:
+    radial-gradient(1200px 700px at 0% -10%, var(--page-glow-a), transparent 60%),
+    radial-gradient(1000px 700px at 100% 110%, var(--page-glow-b), transparent 60%);
+  background-attachment: fixed;
   color: var(--text);
   font-family: 'Inter', sans-serif;
 }
@@ -84,16 +101,45 @@ html[data-theme="dark"] .icon-moon { display: none; }
 
 /* ---------- Surfaces ---------- */
 .panel {
-  background: var(--card);
+  background: var(--card-grad);
   border: 1px solid var(--border);
   border-radius: 1rem;
   box-shadow: var(--panel-shadow);
 }
 
+.panel-hero { background: var(--hero-grad); }
+
+/* Floating header bar (the wrapper hides content scrolling under the gap) */
+.topbar-wrap { background: linear-gradient(to bottom, var(--page) 75%, transparent); }
+
+.topbar {
+  background: var(--card-grad);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  box-shadow: var(--panel-shadow);
+  backdrop-filter: blur(14px);
+}
+
+/* Violet → sky gradient (buttons, text accents, FAB) */
+.text-grad {
+  background: linear-gradient(90deg, var(--grad-a), var(--grad-b));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.btn-grad {
+  background: linear-gradient(90deg, var(--grad-a), var(--grad-b));
+  color: #FFFFFF;
+  border: 0;
+  box-shadow: 0 8px 22px -10px var(--grad-a);
+  transition: filter 0.15s;
+}
+.btn-grad:hover { filter: brightness(1.1); }
+
 /* Instrument screens (DMM + scope) stay dark in both themes */
 .screen {
   background: var(--screen);
-  border: 1px solid #1E293B;
+  border: 1px solid #2A2150;
 }
 
 .schematic-grid {
@@ -123,7 +169,13 @@ html[data-theme="dark"] .modal-backdrop { background: rgba(0, 0, 0, 0.7); }
   cursor: pointer;
   transition: background 0.15s, border-color 0.15s, filter 0.15s;
 }
-.btn-primary { padding: 8px 14px; background: var(--primary); color: var(--on-primary); border: 1px solid var(--primary); }
+.btn-primary {
+  padding: 8px 14px;
+  background: linear-gradient(90deg, var(--grad-a), var(--grad-b));
+  color: var(--on-primary);
+  border: 0;
+  box-shadow: 0 8px 22px -12px var(--grad-a);
+}
 .btn-primary:hover { filter: brightness(1.1); }
 .btn-success {
   justify-content: center;
@@ -181,7 +233,7 @@ input[type="checkbox"] { accent-color: var(--primary); width: 15px; height: 15px
   transition: background 0.15s, color 0.15s;
 }
 .seg-tab:hover { color: var(--text); }
-.seg-tab.is-active { background: var(--card); color: var(--text); box-shadow: inset 0 0 0 1px var(--border); }
+.seg-tab.is-active { background: linear-gradient(90deg, var(--grad-a), var(--grad-b)); color: #FFFFFF; }
 
 .step-num {
   flex-shrink: 0;
@@ -193,8 +245,8 @@ input[type="checkbox"] { accent-color: var(--primary); width: 15px; height: 15px
   justify-content: center;
   font-weight: 700;
   font-size: 14px;
-  color: var(--on-primary);
-  background: var(--primary);
+  color: #FFFFFF;
+  background: linear-gradient(135deg, var(--grad-a), var(--grad-b));
 }
 
 .kbd {

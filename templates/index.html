@@ -47,13 +47,13 @@
   <!-- ===================================================================
        HEADER: brand · choose a lab · progress · random fault · help · theme
        =================================================================== -->
-  <header class="border-b border-line bg-card sticky top-0 z-30">
-    <div class="max-w-[1400px] mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center gap-3">
+  <header class="topbar-wrap sticky top-0 z-30 px-3 sm:px-6 pt-3 pb-2">
+    <div class="topbar max-w-[1400px] mx-auto px-4 py-2.5 flex flex-wrap items-center gap-3">
       <a href="/" class="flex items-center gap-2.5 shrink-0" title="DeadBread home">
         <img src="/static/img/deadbread-mark.svg" alt="" class="w-9 h-9" />
         <span class="leading-tight">
-          <span class="block text-base font-bold text-ink">Dead<span class="text-brand">Bread</span></span>
-          <span class="block text-[11px] text-muted">Find the faulty part</span>
+          <span class="block text-lg font-extrabold tracking-tight text-ink">Dead<span class="text-grad">Bread</span></span>
+          <span class="block text-[11px] text-muted">Fault-finding lab · BreadboardBuddy</span>
         </span>
       </a>
 
@@ -95,10 +95,10 @@
     <!-- ===================================================================
          THE PROBLEM
          =================================================================== -->
-    <section class="panel p-5">
+    <section class="panel panel-hero p-5 sm:p-6">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2 flex-wrap">
-          <span id="level-badge" class="text-xs text-muted">Analog › Ohm's law · Lab 1 of 29</span>
+          <span id="level-badge" class="px-3 py-1 rounded-full bg-primary-soft text-brand text-xs font-semibold">Analog › Ohm's law · Lab 1 of 29</span>
           <span id="drill-mode-badge" class="hidden px-2 py-0.5 text-[11px] font-semibold rounded-md border border-line text-ink">Random fault</span>
           <span id="level-status-badge" class="hidden px-2 py-0.5 text-[11px] font-semibold rounded-md bg-success-soft text-success border border-success-line">✓ Solved</span>
         </div>
@@ -108,7 +108,7 @@
           <button id="next-lab-nav-btn" type="button" class="btn-ghost" title="Next lab">Next →</button>
         </div>
       </div>
-      <h1 id="circuit-title" class="mt-1.5 text-xl sm:text-2xl font-bold text-ink">Loading…</h1>
+      <h1 id="circuit-title" class="mt-3 text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">Loading…</h1>
 
       <div class="mt-3 grid gap-3 md:grid-cols-[1fr_auto] items-start">
         <div class="p-3.5 rounded-xl bg-sym-bg border border-sym-line flex items-start gap-3">
@@ -245,7 +245,7 @@
       <!-- ===================================================================
            STEP 3: DIAGNOSE
            =================================================================== -->
-      <aside class="lg:col-span-4 lg:sticky lg:top-24 space-y-5 min-w-0">
+      <aside class="lg:col-span-4 lg:sticky lg:top-28 space-y-5 min-w-0">
         <section class="panel p-5">
           <div class="flex items-start gap-3 mb-4">
             <span class="step-num">3</span>
@@ -291,13 +291,13 @@
   <!-- ===================================================================
        FLOATING AI LAB TUTOR
        =================================================================== -->
-  <button id="tutor-fab" type="button" class="fixed bottom-5 right-5 z-40 flex items-center gap-2 pl-4 pr-5 py-3.5 rounded-full bg-mentor text-on-mentor font-bold text-sm shadow-lg transition cursor-pointer hover:brightness-110" aria-expanded="false" aria-controls="tutor-panel">
+  <button id="tutor-fab" type="button" class="btn-grad fixed bottom-5 right-5 z-40 flex items-center gap-2 pl-4 pr-5 py-3.5 rounded-full font-bold text-sm cursor-pointer" aria-expanded="false" aria-controls="tutor-panel">
     <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4"/><circle cx="9" cy="13" r="1.2" fill="currentColor"/><circle cx="15" cy="13" r="1.2" fill="currentColor"/></svg>
     <span>AI Lab Tutor</span>
   </button>
 
-  <section id="tutor-panel" class="tutor-panel hidden fixed z-40 flex-col rounded-2xl border border-line bg-card shadow-2xl overflow-hidden" aria-label="AI Lab Tutor">
-    <div class="px-4 py-3 bg-raised border-b border-line flex items-start justify-between gap-2">
+  <section id="tutor-panel" class="tutor-panel hidden fixed z-40 flex-col rounded-2xl border border-line bg-card shadow-2xl shadow-violet-950/40 overflow-hidden" aria-label="AI Lab Tutor">
+    <div class="px-4 py-3 panel-hero border-b border-line flex items-start justify-between gap-2">
       <div class="min-w-0">
         <h2 class="text-base font-bold text-ink flex items-center gap-2">
           <svg class="w-5 h-5 text-mentor" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4"/><circle cx="9" cy="13" r="1.2" fill="currentColor"/><circle cx="15" cy="13" r="1.2" fill="currentColor"/></svg>
@@ -352,9 +352,9 @@
       <button id="mic-btn" type="button" class="icon-btn !w-10 !h-10 shrink-0" title="Ask with your voice">
         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>
       </button>
-      <textarea id="ai-chat-input" rows="1" placeholder="Ask anything… (Enter to send, Shift+Enter for a new line)" autocomplete="off"
+      <textarea id="ai-chat-input" rows="1" placeholder="Ask anything…" title="Enter to send, Shift+Enter for a new line" autocomplete="off"
         class="field flex-1 resize-none max-h-32 focus:!border-mentor"></textarea>
-      <button type="submit" class="px-4 py-2.5 rounded-xl bg-mentor text-on-mentor font-bold text-sm transition cursor-pointer shrink-0 hover:brightness-110">Send</button>
+      <button type="submit" class="btn-grad px-4 py-2.5 rounded-xl font-bold text-sm cursor-pointer shrink-0">Send</button>
     </form>
   </section>
 
