@@ -352,6 +352,9 @@
     const lab = {
       id: spec.id, category: spec.category, code: spec.code, shortName: spec.shortName, title: spec.title,
       expectedSpec: spec.spec, symptom, hints, inputs,
+      // Oscilloscope: signal frequency and the source test point shown as the Vi channel.
+      signalFreq: spec.kind === 'analog' ? (spec.freq || null) : null,
+      inputProbeId: spec.kind === 'analog' ? spec.probes[0].id : null,
       faultComponent: fault.comp, faultType: fault.mode, faultExplanation: fault.explanation,
       components: spec.components,
       probeMap(inp) {

@@ -259,25 +259,40 @@
 
         <!-- Live Digital Storage Oscilloscope (DSO-200) -->
         <section class="md:col-span-7 rounded-2xl hw-panel p-4 flex flex-col justify-between">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
             <div class="flex items-center gap-2">
               <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-[10px] font-mono font-bold text-emerald-400 border border-emerald-500/40 shadow-sm">DSO-200</span>
               <h3 class="text-sm font-bold text-white">Oscilloscope</h3>
+              <span class="text-[11px] text-slate-500">(computed live from the circuit)</span>
             </div>
-            <label class="inline-flex items-center gap-1.5 cursor-pointer text-[11px] text-slate-300 select-none bg-bench-950/90 px-2.5 py-1 rounded-lg border border-slate-800 hover:border-emerald-500/40 transition">
-              <input type="checkbox" id="toggle-ref-wave" class="rounded border-slate-600 bg-slate-800 text-emerald-500 focus:ring-emerald-500/40" />
-              <span>Overlay Healthy Ref</span>
-            </label>
+            <div class="flex items-center gap-2">
+              <label class="inline-flex items-center gap-1.5 cursor-pointer text-[11px] text-slate-300 select-none bg-bench-950/90 px-2.5 py-1 rounded-lg border border-slate-800 hover:border-emerald-500/40 transition">
+                <input type="checkbox" id="toggle-ref-wave" class="rounded border-slate-600 bg-slate-800 text-emerald-500 focus:ring-emerald-500/40" />
+                <span>Overlay Healthy Ref</span>
+              </label>
+              <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-300">
+                <span>Time/div</span>
+                <select id="scope-timediv" class="bg-bench-950/90 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-slate-200 focus:outline-none focus:border-emerald-500/60">
+                  <option value="auto">Auto</option>
+                  <option value="0.00005">50 µs</option>
+                  <option value="0.0001">0.1 ms</option>
+                  <option value="0.0002">0.2 ms</option>
+                  <option value="0.0005">0.5 ms</option>
+                  <option value="0.001">1 ms</option>
+                  <option value="0.002">2 ms</option>
+                  <option value="0.005">5 ms</option>
+                  <option value="0.01">10 ms</option>
+                </select>
+              </label>
+            </div>
           </div>
+          <p id="scope-info" class="mb-2 text-[11px] font-mono font-semibold text-slate-200 truncate">&nbsp;</p>
 
           <div class="relative rounded-xl overflow-hidden lcd-bezel">
-            <canvas id="scope-canvas" class="w-full h-44 block"></canvas>
+            <canvas id="scope-canvas" class="w-full h-64 block"></canvas>
             <div class="px-3 py-1.5 bg-bench-950/95 border-t border-slate-800/90 flex items-center justify-between text-[10px] font-mono text-slate-400">
               <span id="scope-scale">CH1: 5V/div | 5ms/div</span>
-              <span class="flex items-center gap-2.5">
-                <span class="flex items-center gap-1 text-sky-400"><span class="w-2.5 h-0.5 bg-sky-400 inline-block"></span> Live</span>
-                <span id="ref-legend" class="hidden items-center gap-1 text-emerald-400"><span class="w-2.5 h-0.5 bg-emerald-400 inline-block"></span> Healthy</span>
-              </span>
+              <span id="scope-trigger" class="text-slate-500">Trigger: rising edge, Vi</span>
             </div>
           </div>
         </section>

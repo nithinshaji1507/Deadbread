@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<!-- Oscilloscope screenshot harness: /tests/scope.html?track=analog&idx=2&probe=TP3&ref=1
+     Serve the project root over HTTP and screenshot with headless Edge. -->
+<html><head><meta charset="utf-8"><style>body{margin:0;background:#020617}</style></head>
+<body>
+  <iframe id="app" src="/templates/index.html" style="width:1500px;height:900px;border:0"></iframe>
+  <script>
+    const q = new URLSearchParams(location.search);
+    const frame = document.getElementById('app');
+    frame.addEventListener('load', () => setTimeout(() => {
+      const d = frame.contentDocument;
+      d.querySelector(`#track-selector button[data-track="${q.get('track') || 'analog'}"]`).click();
+      d.querySelector(`#level-tabs button[data-idx="${q.get('idx') || 0}"]`).click();
+      const probe = q.get('probe');
+      if (probe) [...d.querySelectorAll('#probe-buttons button')].find((b) => b.dataset.probeBtn === probe)?.click();
+      if (q.get('ref')) d.getElementById('toggle-ref-wave').click();
+      const sec = d.getElementById('scope-canvas').closest('section');
+      sec.scrollIntoView();
+      frame.contentWindow.scrollBy(0, -10);
+    }, 1200));
+  </script>
+</body></html>

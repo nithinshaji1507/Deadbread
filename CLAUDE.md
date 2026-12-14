@@ -27,6 +27,7 @@ python app.py          # http://localhost:8000
 | `static/img/deadbread-mark.svg`, `deadbread-logo.svg` | Logo mark (toast-slice breadboard, X-eyes, flatlining scope trace; header + favicon) and horizontal lockup for BreadboardBuddy. |
 | `tests/check.html` | **Circuit error checker** (see below). |
 | `tests/gallery.html` | Renders every schematic with probes: `?track=analog&from=0&n=8`. |
+| `tests/scope.html` | Screenshot harness for the oscilloscope: `?track=analog&idx=2&probe=TP2&ref=1` (needs an HTTP server at the project root). |
 | `tests/smoke.html` | End-to-end UI test in an iframe (clicks every lab/probe/switch, submits the right answer, runs 40 drills). Needs an HTTP server at the project root. |
 
 ## How labs work
@@ -51,4 +52,5 @@ The JSON report flags: healthy circuit ≠ textbook (all truth-table rows / anal
 - No persistence: score, streak, solved labs, syllabus notes and chat reset on reload.
 - Scoring: correct diagnosis = `max(40, 100 − 15 × hintsRevealed)`; wrong answer resets streak.
 - The mentor sends the hidden fault to Gemini with instructions not to reveal it unless the student explicitly asks; replies support only `**bold**` and `` `code` `` formatting.
+- Oscilloscope (`drawOscilloscope` in app.js) is trigger-locked and redraws only when lab/probe/inputs/toggles/size change. It shows the probed node plus Vi (the lab's first test point, `lab.inputProbeId`) at `lab.signalFreq`; Auto time/div = 2 periods across 10 divisions.
 - UI copy uses real units/symbols (Ω, µF, ±, ′, ⊕); keep files UTF-8.

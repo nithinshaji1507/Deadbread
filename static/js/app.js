@@ -21,6 +21,7 @@
     streak: 0,
     hintsRevealed: 0,
     showReferenceWave: false,
+    scopeTimeDiv: 'auto',
     digitalInputs: {},
     drillLab: null,
     syllabusNotes: '',
@@ -58,7 +59,9 @@
     scopeCanvas: document.getElementById('scope-canvas'),
     scopeScale: document.getElementById('scope-scale'),
     toggleRefWave: document.getElementById('toggle-ref-wave'),
-    refLegend: document.getElementById('ref-legend'),
+    scopeInfo: document.getElementById('scope-info'),
+    scopeTimeDiv: document.getElementById('scope-timediv'),
+    scopeTrigger: document.getElementById('scope-trigger'),
     hintBtn: document.getElementById('hint-btn'),
     hintCounter: document.getElementById('hint-counter'),
     hintBox: document.getElementById('hint-box'),
@@ -304,7 +307,6 @@
       : `${probe.healthyVdc} (${probe.healthyFreq})`;
     el.beginnerRefValue.textContent = healthyStr;
 
-    el.scopeScale.textContent = probe.scopeScale || 'CH1: 5V/div | 5ms/div';
     el.aiSyncNode.textContent = probe.id;
     el.aiSyncReading.textContent = `${probe.vdc} | ${probe.vpp} | ${probe.freq}`;
   }
@@ -320,7 +322,11 @@
   // =========================================================================
   // 5. LIVE DIGITAL STORAGE OSCILLOSCOPE (DSO-200)
   // =========================================================================
-  let scopePhase = 0;
+  const SCOPE_COL = {
+    live: '#34d399', vi: '#a78bfa', ref: '#fbbf24', peak: '#f87171',
+    grid: 'rgba(51, 65, 85, 0.45)', axis: 'rgba(148, 163, 184, 0.55)', text: '#94a3b8'
+  };
+  let scopeSignature = '';
 
   function sampleWave(wave, t) {
     if (!wave) return 0;
@@ -334,116 +340,220 @@
         const s = Math.sin(omega);
         return wave.offset + (s > 0 ? wave.amp * s : 0);
       }
-      case 'ripple': {
-        const saw = ((t * (wave.freq || 1)) % 1);
-        const sign = wave.offset >= 0 ? 1 : -1;
-        return wave.offset + sign * (0.5 - saw) * wave.amp;
-      }
       case 'fn':
         return wave.fn(((t % 1) + 1) % 1);
       case 'dc':
       default:
-        return wave.offset + (Math.random() - 0.5) * (wave.amp || 0.01);
+        return wave.offset || 0;
     }
   }
 
+  // Voltage / time formatting for the scope readouts.
+  function scopeV(v, digits = 2) {
+    if (Math.abs(v) < 0.005) return '0 V';
+    const a = Math.abs(v);
+    const txt = a < 1 ? `${+(a * 1000).toFixed(0)} mV` : `${+a.toFixed(a >= 10 ? 1 : digits)} V`;
+    return (v > 0 ? '+' : '−') + txt;
+  }
+  function scopeAxisV(v) {
+    if (Math.abs(v) < 1e-9) return '0 V';
+    const a = Math.abs(v);
+    const txt = a < 1 ? `${+(a * 1000).toFixed(0)} mV` : `${+a.toFixed(2)} V`;
+    return (v > 0 ? '+' : '−') + txt;
+  }
+  function scopeT(sec) {
+    if (sec === 0) return '0';
+    if (sec >= 1e-4 - 1e-12) return `${+(sec * 1e3).toFixed(2)} ms`;
+    return `${+(sec * 1e6).toFixed(0)} µs`;
+  }
+  function scopeHz(f) { return f >= 1000 ? `${+(f / 1000).toFixed(2)} kHz` : `${f} Hz`; }
+  function niceStep(span, maxTicks) {
+    const raw = span / maxTicks;
+    const p = 10 ** Math.floor(Math.log10(raw));
+    for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= raw - 1e-12) return m * p;
+    return 10 * p;
+  }
+
+  function drawPill(ctx, text, x, y, color, above) {
+    ctx.font = '600 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+    const tw = ctx.measureText(text).width;
+    const bh = 16;
+    const by = above ? y - bh - 3 : y + 3;
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.82)';
+    ctx.fillRect(x, by, tw + 10, bh);
+    ctx.fillStyle = color;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    ctx.fillText(text, x + 5, by + bh / 2 + 0.5);
+  }
+
   function drawOscilloscope() {
+    requestAnimationFrame(drawOscilloscope);
     const canvas = el.scopeCanvas;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
-    if (rect.width > 0 && rect.height > 0) {
-      const dpr = window.devicePixelRatio || 1;
-      if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) {
-        canvas.width = Math.round(rect.width * dpr);
-        canvas.height = Math.round(rect.height * dpr);
-      }
-    }
+    if (rect.width < 10 || rect.height < 10) return;
+    const dpr = window.devicePixelRatio || 1;
+    const lab = getCurrentLab();
+    const sig = [lab && lab.id, lab && lab.faultComponent, lab && lab.faultType, state.activeProbeId,
+      JSON.stringify(state.digitalInputs), state.showReferenceWave, state.scopeTimeDiv,
+      rect.width, rect.height, dpr].join('|');
+    if (sig === scopeSignature) return; // nothing changed: keep the last frame
+    scopeSignature = sig;
 
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
     const ctx = canvas.getContext('2d');
-    const w = canvas.width;
-    const h = canvas.height;
-    ctx.clearRect(0, 0, w, h);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const W = rect.width;
+    const H = rect.height;
+    ctx.clearRect(0, 0, W, H);
 
-    // Graticule grid
-    ctx.strokeStyle = 'rgba(30, 41, 59, 0.65)';
+    const probes = lab ? getCurrentProbes(lab) : [];
+    const probe = probes.find((p) => p.id === state.activeProbeId) || probes[0];
+    if (!probe) return;
+
+    // --- What to draw -------------------------------------------------------
+    const freq = lab.signalFreq || null;
+    const live = probe._live || { ac: false, mean: 0, min: 0, max: 0, pp: 0 };
+    const healthy = probe._healthy || live;
+    const inputProbe = lab.inputProbeId ? probes.find((p) => p.id === lab.inputProbeId) : null;
+    const showVi = !!(freq && inputProbe && inputProbe.id !== probe.id && inputProbe._live && inputProbe._live.ac);
+    const showRef = state.showReferenceWave && !!probe.healthyWave;
+    const vi = showVi ? inputProbe._live : null;
+
+    const autoDiv = freq ? 2 / freq / 10 : 1e-3;
+    const tDiv = state.scopeTimeDiv === 'auto' ? autoDiv : parseFloat(state.scopeTimeDiv);
+    const tSpan = tDiv * 10;
+    const wavesAt = (wave, tSec) => sampleWave(wave, freq ? tSec * freq : 0);
+
+    // --- Vertical range: always include 0 V and every visible trace ---------
+    let lo = Math.min(0, live.min);
+    let hi = Math.max(0, live.max);
+    if (vi) { lo = Math.min(lo, vi.min); hi = Math.max(hi, vi.max); }
+    if (showRef) { lo = Math.min(lo, healthy.min); hi = Math.max(hi, healthy.max); }
+    if (hi - lo < 0.02) { hi += 1; lo -= 1; }
+    const pad = (hi - lo) * 0.18;
+    const step = niceStep(hi - lo + 2 * pad, 6);
+    const yMax = Math.ceil((hi + pad) / step) * step;
+    const yMin = Math.floor((lo - pad) / step) * step;
+
+    // --- Plot frame -----------------------------------------------------------
+    const L = 52; const R = 14; const T = 30; const B = 24;
+    const pw = W - L - R; const ph = H - T - B;
+    const X = (tSec) => L + (tSec / tSpan) * pw;
+    const Y = (v) => T + ((yMax - v) / (yMax - yMin)) * ph;
+
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.55)';
+    ctx.fillRect(L, T, pw, ph);
+
+    ctx.font = '11px ui-sans-serif, system-ui, sans-serif';
     ctx.lineWidth = 1;
-    const cols = 10;
-    const rows = 6;
-    for (let c = 1; c < cols; c++) {
-      const x = (w / cols) * c;
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, h);
-      ctx.stroke();
+    // horizontal grid + volt labels
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    for (let v = yMin; v <= yMax + step / 2; v += step) {
+      const y = Math.round(Y(v)) + 0.5;
+      const zero = Math.abs(v) < step / 1000;
+      ctx.strokeStyle = zero ? SCOPE_COL.axis : SCOPE_COL.grid;
+      ctx.lineWidth = zero ? 1.4 : 1;
+      ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(L + pw, y); ctx.stroke();
+      ctx.fillStyle = SCOPE_COL.text;
+      ctx.fillText(scopeAxisV(zero ? 0 : v), L - 6, y);
     }
-    for (let r = 1; r < rows; r++) {
-      const y = (h / rows) * r;
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(w, y);
-      ctx.stroke();
-    }
-
-    // Center 0V axis
-    const midY = h * 0.55;
-    ctx.strokeStyle = 'rgba(100, 116, 139, 0.5)';
-    ctx.setLineDash([4, 4]);
-    ctx.beginPath();
-    ctx.moveTo(0, midY);
-    ctx.lineTo(w, midY);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    const probe = getCurrentProbeTelemetry();
-    if (!probe) {
-      requestAnimationFrame(drawOscilloscope);
-      return;
-    }
-
-    const liveWave = probe.wave || { type: 'dc', offset: 0, amp: 0.01, freq: 1 };
-    const refWave = probe.healthyWave || liveWave;
-    const peakEst = Math.max(
-      Math.abs(liveWave.offset || 0) + Math.abs(liveWave.amp || 0),
-      Math.abs(refWave.offset || 0) + Math.abs(refWave.amp || 0),
-      5
-    );
-    const yScale = (h * 0.38) / peakEst;
-
-    // Healthy Reference Trace (if enabled)
-    if (state.showReferenceWave && probe.healthyWave) {
-      ctx.strokeStyle = '#34d399';
-      ctx.lineWidth = 2;
-      ctx.setLineDash([5, 4]);
-      ctx.beginPath();
-      for (let px = 0; px <= w; px += 3) {
-        const t = (px / w) * 2 + scopePhase;
-        const val = sampleWave(refWave, t);
-        const py = midY - val * yScale;
-        if (px === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
+    // vertical grid (10 divisions) + time labels every 2 divisions
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    for (let d = 0; d <= 10; d++) {
+      const x = Math.round(L + (pw * d) / 10) + 0.5;
+      ctx.strokeStyle = d === 5 ? SCOPE_COL.axis : SCOPE_COL.grid;
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, T + ph); ctx.stroke();
+      if (d % 2 === 0) {
+        ctx.fillStyle = SCOPE_COL.text;
+        ctx.fillText(scopeT(tDiv * d), x, T + ph + 6);
       }
-      ctx.stroke();
-      ctx.setLineDash([]);
     }
 
-    // Live Trace
-    ctx.strokeStyle = '#38bdf8';
-    ctx.shadowColor = 'rgba(56, 189, 248, 0.6)';
-    ctx.shadowBlur = 8;
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    for (let px = 0; px <= w; px += 2) {
-      const t = (px / w) * 2 + scopePhase;
-      const val = sampleWave(liveWave, t);
-      const py = midY - val * yScale;
-      if (px === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(L, T, pw, ph); ctx.clip();
+
+    const trace = (wave, color, width, dash) => {
+      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash || []);
+      ctx.beginPath();
+      const n = Math.max(200, Math.round(pw * 1.5));
+      for (let i = 0; i <= n; i++) {
+        const t = (i / n) * tSpan;
+        const x = X(t); const y = Y(wavesAt(wave, t));
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke(); ctx.setLineDash([]);
+    };
+    const hLine = (v, color, dash) => {
+      const y = Math.round(Y(v)) + 0.5;
+      ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.setLineDash(dash);
+      ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(L + pw, y); ctx.stroke(); ctx.setLineDash([]);
+    };
+
+    // input peak guides (±Vm)
+    if (vi) {
+      hLine(vi.max, 'rgba(248, 113, 113, 0.7)', [6, 4]);
+      if (vi.min < -0.005) hLine(vi.min, 'rgba(248, 113, 113, 0.7)', [6, 4]);
     }
-    ctx.stroke();
+    // measured max / min of the probed node
+    hLine(live.max, 'rgba(52, 211, 153, 0.55)', [2, 3]);
+    if (live.ac) hLine(live.min, 'rgba(52, 211, 153, 0.55)', [2, 3]);
+
+    if (vi) trace(inputProbe.wave, SCOPE_COL.vi, 1.8, [6, 5]);
+    if (showRef) trace(probe.healthyWave, SCOPE_COL.ref, 1.6, [3, 4]);
+    ctx.shadowColor = 'rgba(52, 211, 153, 0.55)'; ctx.shadowBlur = 6;
+    trace(probe.wave, SCOPE_COL.live, 2.6);
     ctx.shadowBlur = 0;
+    ctx.restore();
 
-    scopePhase += 0.012;
-    requestAnimationFrame(drawOscilloscope);
+    // value pills
+    if (vi) {
+      ctx.font = '600 11px ui-sans-serif, system-ui, sans-serif';
+      ctx.textAlign = 'right'; ctx.fillStyle = SCOPE_COL.peak;
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(`+Vm ${scopeV(vi.max, 1)}`, L + pw - 6, Y(vi.max) - 3);
+      if (vi.min < -0.005) { ctx.textBaseline = 'top'; ctx.fillText(`−Vm ${scopeV(vi.min, 1)}`, L + pw - 6, Y(vi.min) + 3); }
+    }
+    const tag = probe.id;
+    if (live.ac) {
+      drawPill(ctx, `${tag} max ${scopeV(live.max)}`, L + 10, Y(live.max), SCOPE_COL.live, true);
+      drawPill(ctx, `${tag} min ${scopeV(live.min)}`, L + 10, Y(live.min), SCOPE_COL.live, false);
+    } else {
+      drawPill(ctx, `${tag} DC ${scopeV(live.mean)}`, L + 10, Y(live.mean), SCOPE_COL.live, live.mean >= (yMax + yMin) / 2 ? false : true);
+    }
+
+    // legend
+    const legend = [];
+    if (vi) legend.push({ label: `Vi (${inputProbe.id} input)`, color: SCOPE_COL.vi, dash: [5, 4] });
+    legend.push({ label: `${probe.id} (${probe.id === lab.inputProbeId ? 'input' : 'probe'})`, color: SCOPE_COL.live, dash: [] });
+    if (showRef) legend.push({ label: `${probe.id} healthy ref`, color: SCOPE_COL.ref, dash: [3, 3] });
+    ctx.font = '600 12px ui-sans-serif, system-ui, sans-serif';
+    ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    let lx = L + 8; const ly = 15;
+    legend.forEach((item) => {
+      ctx.strokeStyle = item.color; ctx.lineWidth = 2.4; ctx.setLineDash(item.dash);
+      ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx + 24, ly); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillText(item.label, lx + 30, ly);
+      lx += 30 + ctx.measureText(item.label).width + 22;
+    });
+
+    // --- Text readouts ----------------------------------------------------
+    const parts = [];
+    if (freq) parts.push(`f = ${scopeHz(freq)}`, `T = ${scopeT(1 / freq)}`);
+    else parts.push('DC circuit');
+    parts.push(live.ac
+      ? `${probe.id}: max ${scopeV(live.max)}, min ${scopeV(live.min)}, ${scopeV(live.pp).replace('+', '')} p-p`
+      : `${probe.id}: ${scopeV(live.mean)}`);
+    if (vi) parts.push(`Vi ±${scopeV(Math.max(vi.max, -vi.min), 1).replace(/^[+−]/, '')}`);
+    el.scopeInfo.textContent = parts.join(' | ');
+    el.scopeTrigger.textContent = freq ? 'Trigger: rising edge, Vi' : 'Trigger: auto (DC)';
+    el.scopeScale.textContent = `CH1: ${scopeAxisV(step).replace('+', '')}/div | ${scopeT(tDiv)}/div`;
+    const autoOpt = el.scopeTimeDiv && el.scopeTimeDiv.querySelector('option[value="auto"]');
+    if (autoOpt) autoOpt.textContent = `Auto (${scopeT(autoDiv)})`;
   }
 
   // =========================================================================
@@ -690,8 +800,10 @@
 
   el.toggleRefWave.addEventListener('change', (e) => {
     state.showReferenceWave = e.target.checked;
-    el.refLegend.classList.toggle('hidden', !state.showReferenceWave);
-    el.refLegend.classList.toggle('flex', state.showReferenceWave);
+  });
+
+  el.scopeTimeDiv.addEventListener('change', (e) => {
+    state.scopeTimeDiv = e.target.value;
   });
 
   el.selectComponent.addEventListener('change', (e) => {
