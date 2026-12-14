@@ -12,5 +12,7 @@ services:
         value: 3.12.7
       # Render asks for this value in the dashboard when the Blueprint is created.
       # Never commit the real key.
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash
       - key: GEMINI_API_KEY
         sync: false

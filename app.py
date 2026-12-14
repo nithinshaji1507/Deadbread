@@ -7,8 +7,8 @@ Run locally:
 Render start command:
     python app.py
 
-AI mentor: put GEMINI_API_KEY in a .env file next to this script (see
-.env.example); it overrides any GEMINI_API_KEY already in the environment.
+AI mentor: put GEMINI_API_KEY (and optionally GEMINI_MODEL) in a .env file
+next to this script; .env values override the same variables in the environment.
 On Render, set GEMINI_API_KEY as an environment variable instead. The key stays on the server; the browser only talks to /api/mentor.
 """
 
@@ -100,9 +100,18 @@ Rules:
 - If course notes are provided, use their terminology."""
 
 
+DEFAULT_MODEL = "gemini-3.5-flash"
+# Tried in order when the configured model is unknown to the API (HTTP 404).
+FALLBACK_MODELS = ("gemini-3.5-flash", "gemini-2.5-flash", "gemini-flash-latest")
+
+
+def configured_model():
+    return os.environ.get("GEMINI_MODEL", "").strip() or DEFAULT_MODEL
+
+
 def mentor_status():
     return {"enabled": bool(os.environ.get("GEMINI_API_KEY", "").strip()),
-            "model": os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")}
+            "model": configured_model()}
 
 
 def _clip(value, limit):
@@ -164,38 +173,63 @@ def ask_gemini(payload):
             contents.append({"role": role, "parts": [{"text": text}]})
     contents.append({"role": "user", "parts": [{"text": message}]})
 
-    model = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip()
+    body = json.dumps({
+        "system_instruction": {"parts": [{"text": MENTOR_SYSTEM_PROMPT}]},
+        "contents": contents,
+        # Thinking models spend output tokens on reasoning before the answer,
+        # so leave plenty of room or the reply comes back empty.
+        "generationConfig": {"temperature": 0.6, "maxOutputTokens": 4096},
+    }).encode("utf-8")
+
+    models = [configured_model()] + [m for m in FALLBACK_MODELS if m != configured_model()]
+    last_error = "Could not reach Gemini."
+    for model in models:
+        status, result = _generate(model, key, body)
+        if status == 200:
+            return status, result
+        last_error = result["error"]
+        if status != 404:
+            break
+    return 502, {"error": last_error}
+
+
+def _google_error_message(raw):
+    try:
+        return json.loads(raw)["error"]["message"][:200]
+    except (ValueError, KeyError, TypeError):
+        return raw[:200]
+
+
+def _generate(model, key, body):
+    """One generateContent call. Returns (http_status, {"reply"} | {"error"})."""
     url = (
         "https://generativelanguage.googleapis.com/v1beta/models/"
         f"{quote(model, safe='-._')}:generateContent"
     )
-    body = json.dumps({
-        "system_instruction": {"parts": [{"text": MENTOR_SYSTEM_PROMPT}]},
-        "contents": contents,
-        "generationConfig": {"temperature": 0.6, "maxOutputTokens": 600},
-    }).encode("utf-8")
     request = urllib.request.Request(
         url, data=body, method="POST",
         headers={"Content-Type": "application/json", "x-goog-api-key": key},
     )
     try:
-        with urllib.request.urlopen(request, timeout=25) as response:
+        with urllib.request.urlopen(request, timeout=40) as response:
             data = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", "replace")[:300]
-        print(f"[DeadBread] Gemini HTTP {exc.code}: {detail}", flush=True)
-        return 502, {"error": f"Gemini returned HTTP {exc.code}."}
+        message = _google_error_message(exc.read().decode("utf-8", "replace"))
+        print(f"[DeadBread] Gemini {model} HTTP {exc.code}: {message}", flush=True)
+        return exc.code, {"error": f"Gemini ({model}) HTTP {exc.code}: {message}"}
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
-        print(f"[DeadBread] Gemini request failed: {exc}", flush=True)
-        return 502, {"error": "Could not reach Gemini."}
+        print(f"[DeadBread] Gemini {model} request failed: {exc}", flush=True)
+        return 0, {"error": f"Could not reach Gemini ({exc.__class__.__name__})."}
 
     try:
-        parts = data["candidates"][0]["content"]["parts"]
-        reply = "".join(part.get("text", "") for part in parts).strip()
+        candidate = data["candidates"][0]
+        reply = "".join(part.get("text", "") for part in candidate["content"]["parts"]).strip()
     except (KeyError, IndexError, TypeError):
-        reply = ""
+        candidate, reply = {}, ""
     if not reply:
-        return 502, {"error": "Gemini returned no text."}
+        reason = candidate.get("finishReason") or data.get("promptFeedback", {}).get("blockReason") or "unknown"
+        print(f"[DeadBread] Gemini {model} returned no text (finishReason={reason})", flush=True)
+        return 0, {"error": f"Gemini returned no text (reason: {reason})."}
     return 200, {"reply": reply}
 
 

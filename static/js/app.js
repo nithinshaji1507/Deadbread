@@ -763,11 +763,12 @@
     const history = state.chatHistory.slice(-8);
     state.chatHistory.push({ role: 'user', text: msg });
     let reply = null;
+    let geminiError = '';
     if (state.geminiEnabled) {
       const typing = showTyping();
       try {
         const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 30000);
+        const timer = setTimeout(() => ctrl.abort(), 60000);
         const res = await fetch('/api/mentor', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -777,14 +778,16 @@
         clearTimeout(timer);
         const data = await res.json();
         if (res.ok && data.reply) reply = data.reply;
+        else geminiError = data.error || `HTTP ${res.status}`;
       } catch (err) {
         reply = null;
+        geminiError = err.name === 'AbortError' ? 'request timed out' : 'network error';
       }
       typing.remove();
     }
     if (!reply) {
       reply = generateMentorReply(msg);
-      if (state.geminiEnabled) reply += '\n\n(Gemini is unavailable right now, so this is the offline mentor.)';
+      if (state.geminiEnabled) reply += `\n\n(Gemini is unavailable right now, so this is the offline mentor. Reason: ${geminiError || 'unknown'})`;
     }
     state.chatHistory.push({ role: 'ai', text: reply });
     appendChatMessage('ai', reply, true);

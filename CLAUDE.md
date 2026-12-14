@@ -12,7 +12,7 @@ python app.py          # http://localhost:8000
 
 - Python standard library only (no requirements.txt, no build step). `HOST` / `PORT` env vars (defaults `0.0.0.0` / `8000`).
 - Render: `render.yaml` Blueprint (`python app.py`, health check `/health`, `GEMINI_API_KEY` entered in the Render dashboard — `sync: false`).
-- AI mentor key: `.env` (git-ignored; template in `.env.example`) holds `GEMINI_API_KEY` and optional `GEMINI_MODEL` (default `gemini-2.5-flash`). A non-empty `.env` value **overrides** the process environment. Note: this machine has an old, invalid `GEMINI_API_KEY` Windows env var (HTTP 401), so the `.env` override matters locally.
+- AI mentor key: `.env` (git-ignored; there is no `.env.example`) holds `GEMINI_API_KEY` and optional `GEMINI_MODEL` (default `gemini-3.5-flash`, with automatic fallback to `gemini-2.5-flash` / `gemini-flash-latest` if Google reports the model as not found). A non-empty `.env` value **overrides** the process environment. Note: this machine has an old, invalid `GEMINI_API_KEY` Windows env var (HTTP 401), so the `.env` override matters locally.
 
 ## Layout
 
