@@ -351,3 +351,72 @@ html.ultra:is(.bg-dots, .bg-print) .schematic-grid { background-image: radial-gr
 html.ultra:is(.bg-dots, .bg-print) footer,
 html.ultra:is(.bg-dots, .bg-print) :is(.panel, .modal-card) :is(.text-muted, .set-note, label) { text-shadow: 0 0 6px #000, 0 0 2px #000; }
 @media (prefers-reduced-motion: reduce) { html.ultra * { transition: none !important; } }
+
+/* ===================================================================
+   Easter eggs (static/js/magic.js): same as BreadboardBuddy's theme-lab.css
+   =================================================================== */
+@media (pointer: fine) {
+  /* left button held: the iron's tip is red hot (the glow around it is .iron-glow) */
+  html.cur-iron.iron-hot, html.cur-iron.iron-hot *:not(input):not(textarea) { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Ccircle cx='3.2' cy='3.2' r='3.2' fill='%23FF3B1F' opacity='.7'/%3E%3Cg stroke='%230B0D10' stroke-width='1.1' stroke-linejoin='round'%3E%3Cpath d='M2 2 L9.8 7.4 L7.4 9.8 Z' fill='%23FF2A1A'/%3E%3Cpath d='M7.4 9.8 L9.8 7.4 L15.6 13.2 L13.2 15.6 Z' fill='%23C4604F'/%3E%3Cpath d='M12.6 16.2 L16.2 12.6 L18.6 15 L15 18.6 Z' fill='%234B5058'/%3E%3Cpath d='M14.6 19 L19 14.6 L28.8 24.4 Q29.6 26.4 28 28 Q26.4 29.6 24.4 28.8 Z' fill='%23F5A524'/%3E%3C/g%3E%3Cpath d='M17.6 20.2 L20.2 17.6 M20.2 22.8 L22.8 20.2' stroke='%230B0D10' stroke-width='1' opacity='.55'/%3E%3Cpath d='M27.6 27.6 Q30 30 31.5 31.5' stroke='%230B0D10' stroke-width='1.6' fill='none'/%3E%3C/svg%3E") 2 2, pointer !important; }
+}
+/* easter egg: "lumos" wand light that follows the pointer */
+.lumos-light { position: fixed; inset: 0; z-index: 90; pointer-events: none; opacity: 0; transition: opacity .6s;
+  background: radial-gradient(circle 16px at var(--mx) var(--my), rgba(255,253,244,.95), rgba(255,240,200,.5) 40%, transparent),   /* the lit wand tip */
+    radial-gradient(circle 200px at var(--mx) var(--my), rgba(255,248,225,.38), rgba(255,236,190,.14) 35%, rgba(255,230,170,.04) 60%, transparent 75%); }
+html.lumos .lumos-light { opacity: 1; }
+html[data-theme="light"] .lumos-light { background: radial-gradient(circle 190px at var(--mx) var(--my), rgba(255,214,120,.22), transparent 72%); mix-blend-mode: multiply; }
+@media (prefers-reduced-motion: reduce) { .lumos-light { transition: none; } }
+
+/* red glow at the soldering iron's tip while the left button is held */
+.iron-glow { position: fixed; left: -26px; top: -26px; width: 52px; height: 52px; border-radius: 50%; z-index: 120; pointer-events: none; opacity: 0;
+  background: radial-gradient(circle, rgba(255,214,170,.95) 0, rgba(255,70,30,.85) 12%, rgba(255,35,20,.38) 34%, rgba(255,30,20,.1) 58%, transparent 70%);
+  transition: opacity .6s ease-out; }
+html.cur-iron.iron-hot .iron-glow { opacity: 1; transition-duration: .08s; }
+
+/* hint under the cursor setting, shown while the Elder Wand is picked */
+.wand-hint { margin: 10px 0 0; font-size: 13px; font-style: italic; color: var(--accent); }
+.wand-hint:empty { display: none; }
+
+/* golden snitch, out only while lumos is lit; clicks always go through it. The blend mode keeps whichever is brighter
+   (darker on the light theme), so text stays in front and the snitch looks like it is in the background. */
+.snitch { mix-blend-mode: lighten; position: fixed; left: -40px; top: -20px; width: 80px; height: 40px; z-index: 85; pointer-events: none; will-change: transform; }
+html[data-theme="light"] .snitch { mix-blend-mode: multiply; }
+.snitch::before { content: ""; position: absolute; left: 50%; top: 50%; width: 190px; height: 190px; margin: -95px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(226,150,30,.42) 0, rgba(240,168,45,.3) 16%, rgba(255,180,50,.11) 42%, transparent 70%);
+  animation: snitch-glow 1.6s ease-in-out infinite alternate; }
+@keyframes snitch-glow { from { opacity: .75; transform: scale(.92); } to { opacity: 1; transform: scale(1.06); } }
+.snitch svg { position: relative; display: block; width: 100%; height: 100%; overflow: visible; }
+.snitch-wing { fill: #F4F1E6; fill-opacity: .82; stroke: #A89B78; stroke-width: .6; stroke-linejoin: round; transform-origin: 4px -1px; animation: snitch-flap .09s linear infinite alternate; }
+.snitch-wing .vein { fill: none; stroke-width: .5; }
+html[data-theme="light"] .snitch-wing { fill: #E3DBC2; fill-opacity: .95; stroke: #7C6D47; }
+.snitch.caught svg { animation: snitch-caught .5s ease-out; }
+@keyframes snitch-flap { from { transform: rotate(-16deg) scaleY(1.05); } to { transform: rotate(20deg) scaleY(.5); } }
+@keyframes snitch-caught { 40% { transform: scale(1.5); } }
+@media (max-width: 640px) { .snitch { left: -32px; top: -16px; width: 64px; height: 32px; } }
+
+html.shaking { overflow-x: hidden; }
+
+/* easter egg: the beam of light cast by the colour spells (vermillious and friends) */
+.spell-beam { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 110; pointer-events: none; }
+
+/* hidden "invisible ink" notes: only visible inside the lumos light (masked to the pointer) */
+html { --mx: 50vw; --my: 40vh; }
+.secret-ink { display: none; position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden;
+  color: #EADBB0; font-family: "Caveat", "Segoe Print", "Comic Sans MS", cursive;
+  -webkit-mask-image: radial-gradient(circle 210px at var(--mx) var(--my), #000 30%, rgba(0,0,0,.5) 55%, transparent 75%);
+          mask-image: radial-gradient(circle 210px at var(--mx) var(--my), #000 30%, rgba(0,0,0,.5) 55%, transparent 75%); }
+html.lumos .secret-ink { display: block; }
+html.lumos main { position: relative; z-index: 2; }
+html[data-theme="light"] .secret-ink { color: #7A5326; }
+.secret-ink span { position: absolute; white-space: nowrap; font-weight: 700; letter-spacing: .01em; opacity: .9;
+  text-shadow: 0 0 10px rgba(255,220,150,.35); }
+html[data-theme="light"] .secret-ink span { text-shadow: none; }
+.secret-sketch { position: absolute; width: 220px; height: auto; fill: none; stroke: currentColor; stroke-width: 2.2;
+  stroke-linecap: round; stroke-linejoin: round; opacity: .85; }
+.secret-sketch text { fill: currentColor; stroke: none; font: 700 16px "Caveat", cursive; }
+
+/* messages from the spells */
+.magic-toast { position: fixed; left: 18px; bottom: 18px; z-index: 60; max-width: calc(100vw - 100px); padding: 9px 14px; border-radius: 10px;
+  background: var(--card); color: var(--fg); border: 1px solid var(--line); font: 600 13px/1.35 var(--font-ui);
+  opacity: 0; transform: translateY(6px); transition: opacity .2s, transform .2s; pointer-events: none; }
+.magic-toast.show { opacity: 1; transform: none; }

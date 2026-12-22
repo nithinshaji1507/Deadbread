@@ -184,6 +184,7 @@
 
   window.DBSettings = {
     render,
+    applyAccent,
     currentTheme,
     toggleTheme() { applyTheme(currentTheme() === 'light' ? 'dark' : 'light', true); },
   };

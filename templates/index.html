@@ -474,7 +474,7 @@
         <form class="hex-row" id="set-hex-form">
           <label for="set-hex">Custom hex</label>
           <span class="hex-prev" id="set-hex-prev"></span>
-          <input id="set-hex" type="text" maxlength="7" placeholder="#22D3EE" spellcheck="false" autocomplete="off" />
+          <input id="set-hex" type="text" maxlength="16" placeholder="#22D3EE" spellcheck="false" autocomplete="off" />
           <button class="btn-primary" type="submit">Apply</button>
           <button class="btn-outline" type="button" id="set-reset">Reset</button>
         </form>
@@ -487,6 +487,7 @@
           <button type="button" role="radio" data-cursor-pick="wand">Elder wand</button>
           <button type="button" role="radio" data-cursor-pick="default">Normal</button>
         </div>
+        <p class="wand-hint" id="wand-hint" aria-live="polite"></p>
       </section>
     </div>
   </div>
@@ -495,5 +496,6 @@
   <script src="/static/js/labs/analog.js"></script>
   <script src="/static/js/labs/digital.js"></script>
   <script src="/static/js/app.js"></script>
+  <script src="/static/js/magic.js"></script>
 </body>
 </html>
